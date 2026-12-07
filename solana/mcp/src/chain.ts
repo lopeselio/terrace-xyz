@@ -34,8 +34,8 @@ function deployment(): Record<string, string> {
 const dep = deployment();
 
 export const RPC_URL = env.SOLANA_RPC_URL || "https://api.devnet.solana.com";
-export const APP_URL = (env.TERRACE_APP_URL || "https://play.terrace.social").replace(/\/$/, "");
-export const COMPILER_URL = env.TERRACE_COMPILER_URL || "https://play.terrace.social/api/compile-take";
+export const APP_URL = (env.TERRACE_APP_URL || "https://solana.terrace.social").replace(/\/$/, "");
+export const COMPILER_URL = env.TERRACE_COMPILER_URL || "https://solana.terrace.social/api/compile-take";
 export const MAX_STAKE = Number(env.TERRACE_MAX_STAKE ?? 25);
 export const TERRACE_ID = new PublicKey(env.TERRACE_PROGRAM_ID || dep.terraceProgram || dep.terrace || "G6yy4Uc9cMuao7LGaUtxYXWwhWim7eBg6Vz4eccwWnB7");
 export const RESOLVER_ID = new PublicKey(env.RESOLVER_PROGRAM_ID || dep.resolverProgram || dep.terrace_resolver || "Fwtgo5pu1frt6Yac2NmQTD3BtQcJVZ3PSUFaxDXLM7ja");
