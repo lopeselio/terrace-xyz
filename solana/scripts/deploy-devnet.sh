@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 URL=${SOLANA_RPC_URL:-https://api.devnet.solana.com}
-# Reclaim SOL from any half-finished upload, then build as SBPF v1 (devnet rejects v0 deploys).
+# Reclaim SOL from any half-finished upload, then build as SBPF v3 (devnet rejects older formats for new deploys).
 solana program close --buffers --url "$URL" >/dev/null 2>&1 || true
 echo "building (log: target/build.log)..."
 scripts/build.sh > target/build.log 2>&1 || { tail -30 target/build.log; exit 1; }
