@@ -1,0 +1,75 @@
+/* Leagues: list, create, join and league detail (handoff screens 11, 17–20). */
+.lg-name { font-family: var(--cond); font-size: 20px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.3px; line-height: 1.1; }
+.lg-big { font-family: var(--cond); font-size: 32px; font-weight: 700; line-height: 1.05; }
+.lg-big small { font-size: 16px; color: var(--ink-3); }
+.lg-card .stats { margin-top: 12px; }
+.lg-card .stat { background: var(--deep); }
+.lg-hero .pts { font-family: var(--cond); font-size: 40px; font-weight: 700; line-height: 1; color: var(--violet-ink); margin-top: 4px; }
+.lg-fixture { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; }
+.lg-fixture .side { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; font-size: 12px; font-weight: 600; color: var(--ink-2); min-width: 0; }
+.lg-fixture .side span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lg-fixture .res { font-family: var(--cond); font-size: 28px; font-weight: 700; text-align: center; min-width: 90px; }
+.lg-fixture .res small { display: block; font-family: var(--sans); font-size: 11px; font-weight: 600; color: var(--ink-3); }
+.lg-code { font-family: var(--cond); font-size: 26px; font-weight: 700; letter-spacing: 2px; }
+.lg-vote .bar { display: flex; height: 6px; border-radius: 3px; overflow: hidden; background: var(--line); margin: 10px 0 6px; }
+.lg-vote .bar i { display: block; background: var(--green); }
+.lg-vote .bar b { display: block; background: var(--red); }
+.board li.me .name { color: var(--green); }
+
+/* Create league → Who runs it: two cards that say what each choice means */
+.run-choices { display: grid; gap: 10px; }
+.run-choice {
+  display: flex; gap: 12px; width: 100%; padding: 14px; text-align: left; border-radius: var(--r-lg);
+  background: var(--surface); border: 1.5px solid var(--line); color: var(--ink); transition: border-color 0.2s var(--ease), background 0.2s var(--ease);
+}
+.run-choice.on { border-color: var(--green); background: var(--green-deep); }
+.run-icon { flex: none; width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--raised); border: 1px solid var(--line); color: var(--ink-2); }
+.run-choice.on .run-icon { background: var(--green); border-color: var(--green); color: var(--on-green); }
+.run-body { flex: 1; min-width: 0; display: block; }
+.run-title { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 15px; }
+.run-tick { margin-left: auto; width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--line); display: flex; align-items: center; justify-content: center; }
+.run-choice.on .run-tick { background: var(--green); border-color: var(--green); color: var(--on-green); }
+.run-lede { display: block; margin-top: 2px; font-size: 13px; color: var(--ink-2); }
+.run-choice ul { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 5px; }
+.run-choice li { position: relative; padding-left: 14px; font-size: 12.5px; line-height: 1.4; color: var(--ink-3); }
+.run-choice li::before { content: ""; position: absolute; left: 2px; top: 7px; width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: 0.6; }
+.run-choice.on li { color: var(--ink-2); }
+
+/* Votes → Feature a take, and the market wins card on the Table tab */
+.lg-take { font-weight: 700; font-size: 14px; line-height: 1.35; margin-top: 3px; color: var(--ink); overflow-wrap: anywhere; }
+.lg-feature { display: flex; align-items: center; gap: 10px; padding: 12px 14px; margin-bottom: 8px; }
+.lg-feature .btn-out { flex: none; }
+.lg-feature.on { border-color: var(--amber); background: var(--amber-deep); }
+.lg-wins { display: flex; align-items: center; gap: 12px; margin-top: 10px; padding: 12px 14px; border-color: var(--green-mid); background: var(--green-deep); }
+.lg-wins .cta { width: auto; flex: none; padding: 0 16px; }
+
+/* Countdown strip: what's due next in the league */
+.lg-clocks { display: grid; gap: 8px; padding: 12px var(--gutter) 0; }
+.lg-clock {
+  display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 14px; text-align: left; border-radius: var(--r-md);
+  background: var(--surface); border: 1px solid var(--line); color: var(--ink-2);
+}
+.lg-clock-what { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.lg-clock-what b { color: var(--ink); font-size: 13.5px; font-weight: 700; }
+.lg-clock-what small { font-size: 11.5px; color: var(--ink-3); }
+.lg-clock .countdown { flex: none; font-family: var(--cond); font-size: 20px; font-weight: 800; letter-spacing: 0.3px; color: var(--ink); font-variant-numeric: tabular-nums; }
+.lg-clock.soon { border-color: var(--amber); background: var(--amber-deep); color: var(--amber-ink); }
+.lg-clock.soon .countdown { color: var(--amber-ink); }
+
+/* Invite sheet: what the league is before you join */
+.invite-facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
+.invite-facts span { padding: 10px 8px; border-radius: var(--r-md); background: var(--raised); border: 1px solid var(--line); font-size: 11.5px; color: var(--ink-3); text-align: center; line-height: 1.3; }
+.invite-facts b { display: block; font-family: var(--cond); font-size: 20px; color: var(--ink); }
+.invite-row { display: flex; align-items: center; gap: 12px; margin-top: 10px; padding: 12px 14px; color: var(--ink-2); }
+.invite-row .uname { font-size: 14px; }
+.invite-row.soon { border-color: var(--amber); background: var(--amber-deep); color: var(--amber-ink); }
+.invite-row .countdown { font-family: var(--cond); font-size: 20px; font-weight: 800; color: var(--amber-ink); font-variant-numeric: tabular-nums; }
+
+/* "Your sealed picks, unlocked with your passkey" */
+.lg-own { display: flex; align-items: center; gap: 8px; padding: 9px 12px; margin-bottom: 10px; font-size: 12.5px; color: var(--violet-ink); border-color: var(--violet-mid, var(--line)); background: var(--violet-deep); }
+
+/* House rules */
+.hr-list { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.65; color: var(--ink-2); }
+.hr-diff { margin: 6px 0 0; padding-left: 18px; font-size: 13px; line-height: 1.6; color: var(--ink); }
+.hr-edit { margin-top: 2px; }
+.lg-joker { display: flex; align-items: center; gap: 10px; padding: 10px 12px; margin-bottom: 10px; }

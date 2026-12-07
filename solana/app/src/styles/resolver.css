@@ -1,0 +1,13 @@
+/* Resolver Playground (components/ResolverPlayground.tsx) */
+.resolver { padding-top: 12px; }
+.rv-hero { margin-bottom: 12px; }
+.rv-mark { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; background: var(--blue-deep); color: var(--blue); flex: none; }
+.rv-steps { margin: 14px 0 0 18px; display: grid; gap: 8px; font-size: 13.5px; color: var(--ink-2); }
+.rv-steps b { color: var(--ink); }
+.rv-create { margin-bottom: 14px; }
+.rv-rule { margin-top: 12px; padding: 12px; border-radius: var(--r-md); background: var(--deep); border: 1px solid var(--line); }
+.rv-list { display: grid; gap: 8px; }
+.rv-facts { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 8px; font-size: 13px; }
+.rv-facts small { display: block; font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); }
+.rv-link { color: var(--blue); }
+.rv-q .rv-link { margin-left: auto; }
