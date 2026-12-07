@@ -3,7 +3,7 @@
 # into Production (sensitive), and attaches solana.terrace.social. Values are never printed.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-vercel link --yes --project terrace-solana
+vercel link --yes --project terrace-solana --scope lopeselios-projects
 python3 - <<'PY' | while IFS=$'\t' read -r k v; do
 import re
 env = dict(re.findall(r'^([A-Z_]+)=(.*)$', open('.env.local').read(), re.M))
