@@ -12,6 +12,9 @@ export function TeamPicker({ onClose }: { onClose: () => void }) {
   const matches = useMatches();
   const leagues = useMemo(() => {
     const seen = new Map<number, { id: number; name: string; logo: string }>();
+    // The big five are always there, even before any fixtures have loaded.
+    for (const [id, name] of [[39, "Premier League"], [140, "La Liga"], [135, "Serie A"], [78, "Bundesliga"], [61, "Ligue 1"]] as const)
+      seen.set(id, { id, name, logo: `https://media.api-sports.io/football/leagues/${id}.png` });
     for (const m of matches.values()) if (m.leagueId && !seen.has(m.leagueId)) seen.set(m.leagueId, { id: m.leagueId, name: m.league ?? "", logo: m.leagueLogo ?? "" });
     return [...seen.values()].sort((a, b) => (a.id === 39 ? -1 : b.id === 39 ? 1 : a.name.localeCompare(b.name)));
   }, [matches]);
