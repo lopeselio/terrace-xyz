@@ -6,9 +6,13 @@ cd "$(dirname "$0")/.."
 URL=${SOLANA_RPC_URL:-https://api.devnet.solana.com}
 # Reclaim SOL from any half-finished upload, then build as SBPF v1 (devnet rejects v0 deploys).
 solana program close --buffers --url "$URL" >/dev/null 2>&1 || true
-scripts/build.sh
+echo "building (log: target/build.log)..."
+scripts/build.sh > target/build.log 2>&1 || { tail -30 target/build.log; exit 1; }
+echo "deploying resolver..."
 solana program deploy --url "$URL" --program-id target/deploy/terrace_resolver-keypair.json target/deploy/terrace_resolver.so --with-compute-unit-price 1000
+echo "deploying terrace..."
 solana program deploy --url "$URL" --program-id target/deploy/terrace-keypair.json target/deploy/terrace.so --with-compute-unit-price 1000
+echo "funding service keys..."
 for k in onboarding reporter-1 reporter-2 reporter-3 gaffer house; do
   addr=$(solana-keygen pubkey .keys/$k.json)
   bal=$(solana balance --url "$URL" "$addr" | awk '{print $1}')
