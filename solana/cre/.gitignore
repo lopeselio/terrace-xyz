@@ -1,0 +1,4 @@
+binary.wasm
+*.wasm
+.env
+node_modules/

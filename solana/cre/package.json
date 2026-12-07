@@ -1,0 +1,25 @@
+{
+  "name": "@terrace/cre-solana",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Chainlink CRE workflow: a reporter of the Terrace Resolver on Solana",
+  "license": "MIT",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "bun test settlement",
+    "bindings": "cd settlement && cre generate-bindings solana",
+    "simulate": "cre workflow simulate settlement --target staging-settings --non-interactive --trigger-index 0"
+  },
+  "dependencies": {
+    "@chainlink/cre-sdk": "^1.24.1",
+    "@noble/curves": "^1.9.6",
+    "@noble/hashes": "^1.8.0",
+    "@solana/addresses": "^8.6.0",
+    "@solana/codecs": "^8.6.0",
+    "@solana/codecs-strings": "^8.6.0",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3"
+  }
+}

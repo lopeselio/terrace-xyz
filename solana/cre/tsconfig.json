@@ -1,0 +1,17 @@
+{
+  "compilerOptions": {
+    "target": "esnext",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ESNext"],
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "types": [],
+    "resolveJsonModule": true,
+    "noEmit": true
+  },
+  "include": ["settlement/**/*.ts"],
+  "exclude": ["**/*.test.ts", "node_modules"]
+}
