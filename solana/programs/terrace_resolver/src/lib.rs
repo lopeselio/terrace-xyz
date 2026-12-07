@@ -158,59 +158,39 @@ pub mod terrace_resolver {
     }
 
     pub fn vote(ctx: Context<Vote>, outcome: u64) -> Result<()> {
-        let config = &ctx.accounts.config;
-        let reporter = ctx.accounts.reporter.key();
-        require!(config.reporters.contains(&reporter), ResolverError::NotReporter);
-        let now = Clock::get()?.unix_timestamp;
-        let q = &mut ctx.accounts.question;
-        require!(
-            q.state == STATE_OPEN || q.state == STATE_DISPUTED,
-            ResolverError::NotVoting
-        );
-        require!(now >= q.not_before, ResolverError::TooEarly);
-        if q.kind == KIND_BINARY {
-            require!(outcome == YES || outcome == NO || outcome == VOID, ResolverError::BadOutcome);
-        }
-        if q.kind == KIND_FIXTURE {
-            require!(outcome == VOID || outcome & SCORE_FLAG != 0, ResolverError::BadOutcome);
-        }
-        // Drop votes from reporters that were removed since, then replace this reporter's vote.
-        q.votes.retain(|v| config.reporters.contains(&v.reporter) && v.reporter != reporter);
-        q.votes.push(VoteRecord { reporter, outcome });
-        emit!(Voted { question: q.key(), reporter, outcome, round: q.round });
+        let a = ctx.accounts;
+        record_vote(
+            &a.config,
+            &mut a.question,
+            a.reporter.key(),
+            outcome,
+            &a.disputer.to_account_info(),
+            &a.treasury.to_account_info(),
+        )
+    }
 
-        let agreeing = q.votes.iter().filter(|v| v.outcome == outcome).count();
-        if agreeing < config.quorum as usize {
-            return Ok(());
-        }
-        if q.state == STATE_OPEN {
-            q.state = STATE_PROPOSED;
-            q.outcome = outcome;
-            q.proposed_at = now;
-            emit!(Proposed { question: q.key(), outcome, closes_at: now + config.dispute_window });
-            return Ok(());
-        }
-        // Escalation round: final. Settle the dispute bond.
-        let disputed_outcome = q.outcome;
-        q.state = STATE_FINAL;
-        q.outcome = outcome;
-        q.finalized_at = now;
-        let bond = q.bond;
-        q.bond = 0;
-        if bond > 0 {
-            let to = if outcome != disputed_outcome {
-                ctx.accounts.disputer.to_account_info()
-            } else {
-                ctx.accounts.treasury.to_account_info()
-            };
-            require_keys_eq!(ctx.accounts.disputer.key(), q.disputer, ResolverError::BadParams);
-            require_keys_eq!(ctx.accounts.treasury.key(), config.treasury, ResolverError::BadParams);
-            let from = q.to_account_info();
-            **from.try_borrow_mut_lamports()? -= bond;
-            **to.try_borrow_mut_lamports()? += bond;
-        }
-        emit!(Finalized { question: q.key(), outcome, disputed: true });
-        Ok(())
+    /// Chainlink CRE receiver. The Keystone Forwarder verifies the DON's signatures, then calls
+    /// this with its per-receiver PDA as signer. That PDA is registered as one reporter, so a
+    /// CRE workflow's vote counts exactly like any other reporter's.
+    /// `report` = borsh(CreVote { outcome: u64 }); accounts after the two forwarder accounts:
+    /// config, question, disputer, treasury.
+    pub fn on_report(ctx: Context<OnReport>, _metadata: Vec<u8>, report: Vec<u8>) -> Result<()> {
+        let a = ctx.accounts;
+        let forwarder_program = *a.state.owner;
+        let (expected, _) = Pubkey::find_program_address(
+            &[b"forwarder", a.state.key().as_ref(), crate::ID.as_ref()],
+            &forwarder_program,
+        );
+        require_keys_eq!(a.forwarder_authority.key(), expected, ResolverError::NotReporter);
+        let vote = CreVote::try_from_slice(&report).map_err(|_| error!(ResolverError::BadOutcome))?;
+        record_vote(
+            &a.config,
+            &mut a.question,
+            expected,
+            vote.outcome,
+            &a.disputer.to_account_info(),
+            &a.treasury.to_account_info(),
+        )
     }
 
     pub fn dispute(ctx: Context<Dispute>) -> Result<()> {
@@ -253,6 +233,67 @@ pub mod terrace_resolver {
         emit!(Finalized { question: q.key(), outcome: q.outcome, disputed: false });
         Ok(())
     }
+}
+
+#[derive(AnchorSerialize, AnchorDeserialize)]
+pub struct CreVote {
+    pub outcome: u64,
+}
+
+fn record_vote<'info>(
+    config: &ResolverConfig,
+    q: &mut Account<'info, Question>,
+    reporter: Pubkey,
+    outcome: u64,
+    disputer: &AccountInfo<'info>,
+    treasury: &AccountInfo<'info>,
+) -> Result<()> {
+    require!(config.reporters.contains(&reporter), ResolverError::NotReporter);
+    let now = Clock::get()?.unix_timestamp;
+    require!(
+        q.state == STATE_OPEN || q.state == STATE_DISPUTED,
+        ResolverError::NotVoting
+    );
+    require!(now >= q.not_before, ResolverError::TooEarly);
+    if q.kind == KIND_BINARY {
+        require!(outcome == YES || outcome == NO || outcome == VOID, ResolverError::BadOutcome);
+    }
+    if q.kind == KIND_FIXTURE {
+        require!(outcome == VOID || outcome & SCORE_FLAG != 0, ResolverError::BadOutcome);
+    }
+    // Drop votes from reporters that were removed since, then replace this reporter's vote.
+    q.votes.retain(|v| config.reporters.contains(&v.reporter) && v.reporter != reporter);
+    q.votes.push(VoteRecord { reporter, outcome });
+    emit!(Voted { question: q.key(), reporter, outcome, round: q.round });
+
+    let agreeing = q.votes.iter().filter(|v| v.outcome == outcome).count();
+    if agreeing < config.quorum as usize {
+        return Ok(());
+    }
+    if q.state == STATE_OPEN {
+        q.state = STATE_PROPOSED;
+        q.outcome = outcome;
+        q.proposed_at = now;
+        emit!(Proposed { question: q.key(), outcome, closes_at: now + config.dispute_window });
+        return Ok(());
+    }
+    // Escalation round: final. Settle the dispute bond.
+    let disputed_outcome = q.outcome;
+    q.state = STATE_FINAL;
+    q.outcome = outcome;
+    q.finalized_at = now;
+    let bond = q.bond;
+    q.bond = 0;
+    if bond > 0 {
+        require_keys_eq!(disputer.key(), q.disputer, ResolverError::BadParams);
+        require_keys_eq!(treasury.key(), config.treasury, ResolverError::BadParams);
+        let to = if outcome != disputed_outcome { disputer } else { treasury };
+        let from = q.to_account_info();
+        **from.try_borrow_mut_lamports()? -= bond;
+        **to.try_borrow_mut_lamports()? += bond;
+    }
+    emit!(Finalized { question: q.key(), outcome, disputed: true });
+    Ok(())
 }
 
 fn check_reporters(reporters: &[Pubkey], quorum: u8) -> Result<()> {
@@ -389,6 +430,24 @@ pub struct Vote<'info> {
     #[account(mut)]
     pub disputer: UncheckedAccount<'info>,
     /// CHECK: receives a forfeited bond; checked against config.treasury.
+    #[account(mut)]
+    pub treasury: UncheckedAccount<'info>,
+}
+
+#[derive(Accounts)]
+pub struct OnReport<'info> {
+    /// CHECK: the Keystone Forwarder's state account; its owner is the forwarder program.
+    pub state: UncheckedAccount<'info>,
+    /// PDA ["forwarder", state, this program] of the forwarder program, signed by its CPI.
+    pub forwarder_authority: Signer<'info>,
+    #[account(seeds = [b"config"], bump = config.bump)]
+    pub config: Account<'info, ResolverConfig>,
+    #[account(mut, seeds = [b"question", question.id.as_ref()], bump = question.bump)]
+    pub question: Account<'info, Question>,
+    /// CHECK: checked against question.disputer when a bond is paid.
+    #[account(mut)]
+    pub disputer: UncheckedAccount<'info>,
+    /// CHECK: checked against config.treasury when a bond is paid.
     #[account(mut)]
     pub treasury: UncheckedAccount<'info>,
 }

@@ -301,6 +301,100 @@ export type TerraceResolver = {
       ]
     },
     {
+      "name": "onReport",
+      "docs": [
+        "Chainlink CRE receiver. The Keystone Forwarder verifies the DON's signatures, then calls",
+        "this with its per-receiver PDA as signer. That PDA is registered as one reporter, so a",
+        "CRE workflow's vote counts exactly like any other reporter's.",
+        "`report` = borsh(CreVote { outcome: u64 }); accounts after the two forwarder accounts:",
+        "config, question, disputer, treasury."
+      ],
+      "discriminator": [
+        214,
+        173,
+        18,
+        221,
+        173,
+        148,
+        151,
+        208
+      ],
+      "accounts": [
+        {
+          "name": "state"
+        },
+        {
+          "name": "forwarderAuthority",
+          "docs": [
+            "PDA [\"forwarder\", state, this program] of the forwarder program, signed by its CPI."
+          ],
+          "signer": true
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "question",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  113,
+                  117,
+                  101,
+                  115,
+                  116,
+                  105,
+                  111,
+                  110
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "question.id",
+                "account": "question"
+              }
+            ]
+          }
+        },
+        {
+          "name": "disputer",
+          "writable": true
+        },
+        {
+          "name": "treasury",
+          "writable": true
+        }
+      ],
+      "args": [
+        {
+          "name": "metadata",
+          "type": "bytes"
+        },
+        {
+          "name": "report",
+          "type": "bytes"
+        }
+      ]
+    },
+    {
       "name": "setParams",
       "discriminator": [
         27,
