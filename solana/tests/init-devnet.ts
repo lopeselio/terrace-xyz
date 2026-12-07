@@ -15,14 +15,24 @@ const provider = new anchor.AnchorProvider(conn, new anchor.Wallet(admin), { com
 const terrace = new anchor.Program(terraceIdl as anchor.Idl, provider) as any;
 const resolver = new anchor.Program(resolverIdl as anchor.Idl, provider) as any;
 const BN = anchor.BN;
-const reporters = ["reporter-1", "reporter-2", "reporter-3"].map((n) => key(n).publicKey);
+// Chainlink CRE votes through the Keystone Forwarder's per-receiver PDA. Devnet mock forwarder
+// (used by `cre workflow simulate --broadcast`); swap for the production forwarder when deployed.
+const CRE_FORWARDER = new PublicKey(process.env.CRE_FORWARDER ?? "7kuEAA3mSC1Tz8gQjnvH7bKFda9xSPRRin9SZbH49cNK");
+const CRE_FORWARDER_STATE = new PublicKey(process.env.CRE_FORWARDER_STATE ?? "5Tipz3yhTBdVsDbaBxZkrp7Gjf3brGq5SKkxReefPMP7");
+const creReporter = PublicKey.findProgramAddressSync(
+  [Buffer.from("forwarder"), CRE_FORWARDER_STATE.toBuffer(), resolver.programId.toBuffer()], CRE_FORWARDER)[0];
+const reporters = [...["reporter-1", "reporter-2", "reporter-3"].map((n) => key(n).publicKey), creReporter];
 const minter = key("onboarding").publicKey;
 const reveal = key("reporter-1").publicKey;
 const pda = (p: PublicKey, s: string) => PublicKey.findProgramAddressSync([Buffer.from(s)], p)[0];
 
 if (!(await conn.getAccountInfo(pda(resolver.programId, "config")))) {
   console.log("resolver config:", await resolver.methods.initConfig(reporters, 2, new BN(600), new BN(LAMPORTS_PER_SOL / 20)).accounts({ admin: admin.publicKey }).rpc());
-} else console.log("resolver config exists");
+} else {
+  const cfg = await resolver.account.resolverConfig.fetch(pda(resolver.programId, "config"));
+  const same = cfg.reporters.length === reporters.length && cfg.reporters.every((r: PublicKey, i: number) => r.equals(reporters[i]));
+  console.log(same ? "resolver config exists" : "reporters updated: " + await resolver.methods.setReporters(reporters, 2).accounts({ admin: admin.publicKey }).rpc());
+}
 if (!(await conn.getAccountInfo(pda(terrace.programId, "game")))) {
   console.log("game config:", await terrace.methods.initGame(minter, reveal).accounts({ admin: admin.publicKey }).rpc());
 } else console.log("game config exists");
@@ -36,6 +46,9 @@ const out = {
   gameConfig: pda(terrace.programId, "game").toBase58(),
   admin: admin.publicKey.toBase58(),
   reporters: reporters.map((r) => r.toBase58()),
+  creForwarder: CRE_FORWARDER.toBase58(),
+  creForwarderState: CRE_FORWARDER_STATE.toBase58(),
+  creReporter: creReporter.toBase58(),
   quorum: 2,
   disputeWindowSeconds: 600,
   minter: minter.toBase58(),
