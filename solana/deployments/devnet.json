@@ -1,0 +1,22 @@
+{
+  "cluster": "devnet",
+  "resolverProgram": "Fwtgo5pu1frt6Yac2NmQTD3BtQcJVZ3PSUFaxDXLM7ja",
+  "terraceProgram": "G6yy4Uc9cMuao7LGaUtxYXWwhWim7eBg6Vz4eccwWnB7",
+  "usdMint": "CdpqDYcnRmMks3bUn7boqE2woMwx87UfN2UmEvD9aFcg",
+  "resolverConfig": "AqLV4ALrknZWpEdKDQhVGvQBNz3gnFmawXWRUaaRMjX2",
+  "gameConfig": "GCAK2kVeNqpS6K8pcdzcCm34RQUBvr47DVDQgKBzNgNa",
+  "admin": "HDDYb8NAzwMVuobJJD4UCYzeFNgSawJ2vJhPMfFLBiLB",
+  "reporters": [
+    "5eJ17qGyhvG5oJSBjsxugaCn5v6Ldb2VhtBJP5yHWfQH",
+    "23wUGG2EXAHeCY2eT3eLQEZFoks9vWiuxWUnGD2pZ7eT",
+    "E3cbRFAWXFUDRuzgtSrHaa5GvQWfnxKjtvcj6BHygbJN",
+    "DweqP1JTycLVd4qKsAjiKm4svMeWg5WTU6nf6aYaRdge"
+  ],
+  "creForwarder": "7kuEAA3mSC1Tz8gQjnvH7bKFda9xSPRRin9SZbH49cNK",
+  "creForwarderState": "5Tipz3yhTBdVsDbaBxZkrp7Gjf3brGq5SKkxReefPMP7",
+  "creReporter": "DweqP1JTycLVd4qKsAjiKm4svMeWg5WTU6nf6aYaRdge",
+  "quorum": 2,
+  "disputeWindowSeconds": 600,
+  "minter": "BY6bi9baDmpa1QbN49xBZmDAXX1m6UQ5T8NoSWYPy4jC",
+  "revealAuthority": "5eJ17qGyhvG5oJSBjsxugaCn5v6Ldb2VhtBJP5yHWfQH"
+}
