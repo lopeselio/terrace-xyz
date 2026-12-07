@@ -1,0 +1,11 @@
+{
+  "name": "terrace-solana-tests",
+  "private": true,
+  "type": "module",
+  "scripts": { "e2e": "bun e2e.ts" },
+  "dependencies": {
+    "@coral-xyz/anchor": "^0.32.1",
+    "@solana/spl-token": "^0.4.13",
+    "@solana/web3.js": "^1.98.0"
+  }
+}
