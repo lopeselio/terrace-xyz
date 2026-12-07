@@ -27,7 +27,7 @@ function Msg({ c, t, name, children }: { c: string; t: string; name: string; chi
   );
 }
 
-/** Link preview for play.terrace.social: the hero line beside a match chat where one message became a take. */
+/** Link preview for solana.terrace.social: the hero line beside a match chat where one message became a take. */
 export default async function OpengraphImage() {
   const [cond, body] = await Promise.all([font("Barlow Condensed", 800), font("Barlow", 600)]);
   const fonts = [
@@ -51,7 +51,7 @@ export default async function OpengraphImage() {
               <span style={{ color: "#22c55e" }}>TAKE.</span>
             </div>
             <div style={{ fontSize: 29, color: "#9ca3af", marginTop: 22, display: "flex", lineHeight: 1.3 }}>The group chat for football calls. Say it, and your mates back it or fade it.</div>
-            <div style={{ fontSize: 24, fontWeight: 600, color: "#4ade80", marginTop: 22, display: "flex" }}>play.terrace.social</div>
+            <div style={{ fontSize: 24, fontWeight: 600, color: "#4ade80", marginTop: 22, display: "flex" }}>solana.terrace.social</div>
           </div>
         </div>
         <div style={{ width: 430, display: "flex", flexDirection: "column", background: "#111111", border: "2px solid #262626", borderRadius: 28, padding: 24, gap: 18, alignSelf: "center" }}>

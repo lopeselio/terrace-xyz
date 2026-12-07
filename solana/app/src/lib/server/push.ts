@@ -37,7 +37,7 @@ function configure() {
   if (configured) return;
   const pub = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY, priv = process.env.VAPID_PRIVATE_KEY;
   if (!pub || !priv) throw new Error("VAPID keys are not set");
-  webpush.setVapidDetails(process.env.NEXT_PUBLIC_SITE_URL || "https://play.terrace.social", pub, priv);
+  webpush.setVapidDetails(process.env.NEXT_PUBLIC_SITE_URL || "https://solana.terrace.social", pub, priv);
   configured = true;
 }
 

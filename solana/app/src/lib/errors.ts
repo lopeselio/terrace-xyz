@@ -52,7 +52,6 @@ const PASSKEY: [RegExp, string][] = [
   [/NotAllowedError|not allowed|timed out or was not allowed/i, "No passkey was used. Try again when you're ready."],
   [/InvalidStateError|already registered/i, "This phone already has a Terrace passkey. Use Sign in instead."],
   [/NotSupportedError|not supported/i, "This browser can't use passkeys. Try Safari on iPhone or Chrome on Android."],
-  [/SecurityError/i, "Passkeys only work on play.terrace.social. Open Terrace there and try again."],
   [/AbortError|aborted/i, "Passkey cancelled. Try again when you're ready."],
 ];
 

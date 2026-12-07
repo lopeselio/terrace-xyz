@@ -56,7 +56,7 @@ export async function GET(req: Request) {
             <span style={{ fontFamily: "Cond", fontSize: 112, fontWeight: 800, lineHeight: 0.95, letterSpacing: -1, marginTop: 8 }}>{h.big}</span>
             <span style={{ fontFamily: "Cond", fontSize: 54, fontWeight: 800, color: up ? "#22c55e" : "#f87171", marginTop: 6 }}>{h.small}</span>
           </div>
-          <span style={{ fontSize: 22, color: "#6b7280" }}>play.terrace.social · test money</span>
+          <span style={{ fontSize: 22, color: "#6b7280" }}>solana.terrace.social · test money</span>
         </div>
         <div style={{ display: "flex", flexDirection: "column", justifyContent: "center", gap: 14, flex: 1 }}>
           {d.games.map((g, i) => {
