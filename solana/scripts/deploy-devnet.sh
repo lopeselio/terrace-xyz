@@ -13,7 +13,7 @@ solana program deploy --url "$URL" --program-id target/deploy/terrace_resolver-k
 echo "deploying terrace..."
 solana program deploy --url "$URL" --program-id target/deploy/terrace-keypair.json target/deploy/terrace.so --with-compute-unit-price 1000
 echo "funding service keys..."
-for k in onboarding reporter-1 reporter-2 reporter-3 gaffer house; do
+for k in onboarding reporter-1 reporter-2 reporter-3 gaffer house cre-transmitter; do
   addr=$(solana-keygen pubkey .keys/$k.json)
   bal=$(solana balance --url "$URL" "$addr" | awk '{print $1}')
   want=1; [ "$k" = reporter-1 ] && want=4
