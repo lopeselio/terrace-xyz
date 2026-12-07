@@ -1,0 +1,480 @@
+//! Terrace Resolver: an open-source outcome resolution layer for Solana prediction markets.
+//!
+//! A set of independent reporters (API-Football readers, an AI judge, a Chainlink CRE
+//! workflow) vote on a question's outcome. Once `quorum` reporters agree, the outcome is
+//! *proposed* and an on-chain dispute window opens. Anyone can dispute by posting a bond;
+//! a disputed question goes to an escalation round whose quorum answer is final. If nobody
+//! disputes, anyone can finalize once the window closes.
+//!
+//! Markets read a `Question` account directly: owner == this program, `state == FINAL`,
+//! then `outcome`. No CPI needed.
+
+use anchor_lang::prelude::*;
+use anchor_lang::system_program;
+
+declare_id!("Fwtgo5pu1frt6Yac2NmQTD3BtQcJVZ3PSUFaxDXLM7ja");
+
+pub const MAX_REPORTERS: usize = 8;
+pub const MAX_RULE: usize = 600;
+
+pub const KIND_FIXTURE: u8 = 0;
+pub const KIND_BINARY: u8 = 1;
+pub const KIND_NUMERIC: u8 = 2;
+
+pub const STATE_OPEN: u8 = 0;
+pub const STATE_PROPOSED: u8 = 1;
+pub const STATE_DISPUTED: u8 = 2;
+pub const STATE_FINAL: u8 = 3;
+
+pub const YES: u64 = 1;
+pub const NO: u64 = 2;
+pub const VOID: u64 = u64::MAX;
+pub const SCORE_FLAG: u64 = 1 << 32;
+
+/// Decodes a fixture outcome into (home, away). None for VOID or malformed.
+pub fn decode_score(outcome: u64) -> Option<(u8, u8)> {
+    if outcome == VOID || outcome & SCORE_FLAG == 0 {
+        return None;
+    }
+    Some((((outcome >> 8) & 0xff) as u8, (outcome & 0xff) as u8))
+}
+
+pub fn fixture_question_id(fixture_id: u64) -> [u8; 32] {
+    let mut id = [0u8; 32];
+    id[0] = b'f';
+    id[1] = b'x';
+    id[2..10].copy_from_slice(&fixture_id.to_le_bytes());
+    id
+}
+
+#[program]
+pub mod terrace_resolver {
+    use super::*;
+
+    pub fn init_config(
+        ctx: Context<InitConfig>,
+        reporters: Vec<Pubkey>,
+        quorum: u8,
+        dispute_window: i64,
+        dispute_bond: u64,
+    ) -> Result<()> {
+        check_reporters(&reporters, quorum)?;
+        let c = &mut ctx.accounts.config;
+        c.admin = ctx.accounts.admin.key();
+        c.reporters = reporters;
+        c.quorum = quorum;
+        c.dispute_window = dispute_window;
+        c.dispute_bond = dispute_bond;
+        c.treasury = ctx.accounts.admin.key();
+        c.question_count = 0;
+        c.bump = ctx.bumps.config;
+        Ok(())
+    }
+
+    pub fn set_reporters(ctx: Context<AdminOnly>, reporters: Vec<Pubkey>, quorum: u8) -> Result<()> {
+        check_reporters(&reporters, quorum)?;
+        let c = &mut ctx.accounts.config;
+        c.reporters = reporters;
+        c.quorum = quorum;
+        emit!(ReportersSet { reporters: c.reporters.clone(), quorum });
+        Ok(())
+    }
+
+    pub fn set_params(
+        ctx: Context<AdminOnly>,
+        dispute_window: i64,
+        dispute_bond: u64,
+        treasury: Pubkey,
+    ) -> Result<()> {
+        require!(dispute_window >= 0, ResolverError::BadParams);
+        let c = &mut ctx.accounts.config;
+        c.dispute_window = dispute_window;
+        c.dispute_bond = dispute_bond;
+        c.treasury = treasury;
+        Ok(())
+    }
+
+    pub fn upsert_fixture(
+        ctx: Context<UpsertFixture>,
+        fixture_id: u64,
+        league: u32,
+        season: u16,
+        home: u32,
+        away: u32,
+        kickoff: i64,
+    ) -> Result<()> {
+        require!(
+            ctx.accounts.config.reporters.contains(&ctx.accounts.reporter.key()),
+            ResolverError::NotReporter
+        );
+        let f = &mut ctx.accounts.fixture;
+        f.fixture_id = fixture_id;
+        f.league = league;
+        f.season = season;
+        f.home = home;
+        f.away = away;
+        f.kickoff = kickoff;
+        f.updated_at = Clock::get()?.unix_timestamp;
+        f.bump = ctx.bumps.fixture;
+        emit!(FixtureUpserted { fixture_id, kickoff });
+        Ok(())
+    }
+
+    pub fn create_question(
+        ctx: Context<CreateQuestion>,
+        id: [u8; 32],
+        kind: u8,
+        fixture_id: u64,
+        not_before: i64,
+        rule: String,
+    ) -> Result<()> {
+        require!(kind <= KIND_NUMERIC, ResolverError::BadParams);
+        require!(rule.len() <= MAX_RULE, ResolverError::RuleTooLong);
+        if kind == KIND_FIXTURE {
+            require!(id == fixture_question_id(fixture_id), ResolverError::BadParams);
+        }
+        let now = Clock::get()?.unix_timestamp;
+        let q = &mut ctx.accounts.question;
+        q.id = id;
+        q.creator = ctx.accounts.payer.key();
+        q.kind = kind;
+        q.fixture_id = fixture_id;
+        q.not_before = not_before;
+        q.created_at = now;
+        q.rule = rule;
+        q.state = STATE_OPEN;
+        q.round = 0;
+        q.votes = Vec::new();
+        q.outcome = 0;
+        q.proposed_at = 0;
+        q.finalized_at = 0;
+        q.disputer = Pubkey::default();
+        q.bond = 0;
+        q.bump = ctx.bumps.question;
+        let config = &mut ctx.accounts.config;
+        config.question_count += 1;
+        emit!(QuestionCreated { question: q.key(), id, kind, fixture_id, not_before });
+        Ok(())
+    }
+
+    pub fn vote(ctx: Context<Vote>, outcome: u64) -> Result<()> {
+        let config = &ctx.accounts.config;
+        let reporter = ctx.accounts.reporter.key();
+        require!(config.reporters.contains(&reporter), ResolverError::NotReporter);
+        let now = Clock::get()?.unix_timestamp;
+        let q = &mut ctx.accounts.question;
+        require!(
+            q.state == STATE_OPEN || q.state == STATE_DISPUTED,
+            ResolverError::NotVoting
+        );
+        require!(now >= q.not_before, ResolverError::TooEarly);
+        if q.kind == KIND_BINARY {
+            require!(outcome == YES || outcome == NO || outcome == VOID, ResolverError::BadOutcome);
+        }
+        if q.kind == KIND_FIXTURE {
+            require!(outcome == VOID || outcome & SCORE_FLAG != 0, ResolverError::BadOutcome);
+        }
+        // Drop votes from reporters that were removed since, then replace this reporter's vote.
+        q.votes.retain(|v| config.reporters.contains(&v.reporter) && v.reporter != reporter);
+        q.votes.push(VoteRecord { reporter, outcome });
+        emit!(Voted { question: q.key(), reporter, outcome, round: q.round });
+
+        let agreeing = q.votes.iter().filter(|v| v.outcome == outcome).count();
+        if agreeing < config.quorum as usize {
+            return Ok(());
+        }
+        if q.state == STATE_OPEN {
+            q.state = STATE_PROPOSED;
+            q.outcome = outcome;
+            q.proposed_at = now;
+            emit!(Proposed { question: q.key(), outcome, closes_at: now + config.dispute_window });
+            return Ok(());
+        }
+        // Escalation round: final. Settle the dispute bond.
+        let disputed_outcome = q.outcome;
+        q.state = STATE_FINAL;
+        q.outcome = outcome;
+        q.finalized_at = now;
+        let bond = q.bond;
+        q.bond = 0;
+        if bond > 0 {
+            let to = if outcome != disputed_outcome {
+                ctx.accounts.disputer.to_account_info()
+            } else {
+                ctx.accounts.treasury.to_account_info()
+            };
+            require_keys_eq!(ctx.accounts.disputer.key(), q.disputer, ResolverError::BadParams);
+            require_keys_eq!(ctx.accounts.treasury.key(), config.treasury, ResolverError::BadParams);
+            let from = q.to_account_info();
+            **from.try_borrow_mut_lamports()? -= bond;
+            **to.try_borrow_mut_lamports()? += bond;
+        }
+        emit!(Finalized { question: q.key(), outcome, disputed: true });
+        Ok(())
+    }
+
+    pub fn dispute(ctx: Context<Dispute>) -> Result<()> {
+        let config = &ctx.accounts.config;
+        let now = Clock::get()?.unix_timestamp;
+        let q = &ctx.accounts.question;
+        require!(q.state == STATE_PROPOSED, ResolverError::NotProposed);
+        require!(now < q.proposed_at + config.dispute_window, ResolverError::WindowClosed);
+        let bond = config.dispute_bond;
+        if bond > 0 {
+            system_program::transfer(
+                CpiContext::new(
+                    ctx.accounts.system_program.to_account_info(),
+                    system_program::Transfer {
+                        from: ctx.accounts.disputer.to_account_info(),
+                        to: ctx.accounts.question.to_account_info(),
+                    },
+                ),
+                bond,
+            )?;
+        }
+        let q = &mut ctx.accounts.question;
+        q.state = STATE_DISPUTED;
+        q.round += 1;
+        q.votes.clear();
+        q.disputer = ctx.accounts.disputer.key();
+        q.bond = bond;
+        emit!(Disputed { question: q.key(), disputer: q.disputer, proposed: q.outcome, bond });
+        Ok(())
+    }
+
+    pub fn finalize(ctx: Context<Finalize>) -> Result<()> {
+        let config = &ctx.accounts.config;
+        let now = Clock::get()?.unix_timestamp;
+        let q = &mut ctx.accounts.question;
+        require!(q.state == STATE_PROPOSED, ResolverError::NotProposed);
+        require!(now >= q.proposed_at + config.dispute_window, ResolverError::WindowOpen);
+        q.state = STATE_FINAL;
+        q.finalized_at = now;
+        emit!(Finalized { question: q.key(), outcome: q.outcome, disputed: false });
+        Ok(())
+    }
+}
+
+fn check_reporters(reporters: &[Pubkey], quorum: u8) -> Result<()> {
+    require!(
+        !reporters.is_empty() && reporters.len() <= MAX_REPORTERS,
+        ResolverError::BadParams
+    );
+    require!(quorum >= 1 && quorum as usize <= reporters.len(), ResolverError::BadParams);
+    Ok(())
+}
+
+#[account]
+#[derive(InitSpace)]
+pub struct ResolverConfig {
+    pub admin: Pubkey,
+    #[max_len(8)]
+    pub reporters: Vec<Pubkey>,
+    pub quorum: u8,
+    pub dispute_window: i64,
+    pub dispute_bond: u64,
+    pub treasury: Pubkey,
+    pub question_count: u64,
+    pub bump: u8,
+}
+
+#[account]
+#[derive(InitSpace)]
+pub struct Fixture {
+    pub fixture_id: u64,
+    pub league: u32,
+    pub season: u16,
+    pub home: u32,
+    pub away: u32,
+    pub kickoff: i64,
+    pub updated_at: i64,
+    pub bump: u8,
+}
+
+#[derive(AnchorSerialize, AnchorDeserialize, Clone, InitSpace)]
+pub struct VoteRecord {
+    pub reporter: Pubkey,
+    pub outcome: u64,
+}
+
+#[account]
+#[derive(InitSpace)]
+pub struct Question {
+    pub id: [u8; 32],
+    pub creator: Pubkey,
+    pub kind: u8,
+    pub fixture_id: u64,
+    pub not_before: i64,
+    pub created_at: i64,
+    pub state: u8,
+    pub round: u8,
+    pub outcome: u64,
+    pub proposed_at: i64,
+    pub finalized_at: i64,
+    pub disputer: Pubkey,
+    pub bond: u64,
+    pub bump: u8,
+    #[max_len(8)]
+    pub votes: Vec<VoteRecord>,
+    #[max_len(600)]
+    pub rule: String,
+}
+
+impl Question {
+    pub fn is_final(&self) -> bool {
+        self.state == STATE_FINAL
+    }
+}
+
+#[derive(Accounts)]
+pub struct InitConfig<'info> {
+    #[account(init, payer = admin, space = 8 + ResolverConfig::INIT_SPACE, seeds = [b"config"], bump)]
+    pub config: Account<'info, ResolverConfig>,
+    #[account(mut)]
+    pub admin: Signer<'info>,
+    pub system_program: Program<'info, System>,
+}
+
+#[derive(Accounts)]
+pub struct AdminOnly<'info> {
+    #[account(mut, seeds = [b"config"], bump = config.bump, has_one = admin)]
+    pub config: Account<'info, ResolverConfig>,
+    pub admin: Signer<'info>,
+}
+
+#[derive(Accounts)]
+#[instruction(fixture_id: u64)]
+pub struct UpsertFixture<'info> {
+    #[account(seeds = [b"config"], bump = config.bump)]
+    pub config: Account<'info, ResolverConfig>,
+    #[account(
+        init_if_needed,
+        payer = reporter,
+        space = 8 + Fixture::INIT_SPACE,
+        seeds = [b"fixture", fixture_id.to_le_bytes().as_ref()],
+        bump
+    )]
+    pub fixture: Account<'info, Fixture>,
+    #[account(mut)]
+    pub reporter: Signer<'info>,
+    pub system_program: Program<'info, System>,
+}
+
+#[derive(Accounts)]
+#[instruction(id: [u8; 32])]
+pub struct CreateQuestion<'info> {
+    #[account(mut, seeds = [b"config"], bump = config.bump)]
+    pub config: Account<'info, ResolverConfig>,
+    #[account(
+        init,
+        payer = payer,
+        space = 8 + Question::INIT_SPACE,
+        seeds = [b"question", id.as_ref()],
+        bump
+    )]
+    pub question: Account<'info, Question>,
+    #[account(mut)]
+    pub payer: Signer<'info>,
+    pub system_program: Program<'info, System>,
+}
+
+#[derive(Accounts)]
+pub struct Vote<'info> {
+    #[account(seeds = [b"config"], bump = config.bump)]
+    pub config: Account<'info, ResolverConfig>,
+    #[account(mut, seeds = [b"question", question.id.as_ref()], bump = question.bump)]
+    pub question: Account<'info, Question>,
+    pub reporter: Signer<'info>,
+    /// CHECK: only paid when an escalation round overturns the proposal; checked against question.disputer.
+    #[account(mut)]
+    pub disputer: UncheckedAccount<'info>,
+    /// CHECK: receives a forfeited bond; checked against config.treasury.
+    #[account(mut)]
+    pub treasury: UncheckedAccount<'info>,
+}
+
+#[derive(Accounts)]
+pub struct Dispute<'info> {
+    #[account(seeds = [b"config"], bump = config.bump)]
+    pub config: Account<'info, ResolverConfig>,
+    #[account(mut, seeds = [b"question", question.id.as_ref()], bump = question.bump)]
+    pub question: Account<'info, Question>,
+    #[account(mut)]
+    pub disputer: Signer<'info>,
+    pub system_program: Program<'info, System>,
+}
+
+#[derive(Accounts)]
+pub struct Finalize<'info> {
+    #[account(seeds = [b"config"], bump = config.bump)]
+    pub config: Account<'info, ResolverConfig>,
+    #[account(mut, seeds = [b"question", question.id.as_ref()], bump = question.bump)]
+    pub question: Account<'info, Question>,
+}
+
+#[event]
+pub struct ReportersSet {
+    pub reporters: Vec<Pubkey>,
+    pub quorum: u8,
+}
+#[event]
+pub struct FixtureUpserted {
+    pub fixture_id: u64,
+    pub kickoff: i64,
+}
+#[event]
+pub struct QuestionCreated {
+    pub question: Pubkey,
+    pub id: [u8; 32],
+    pub kind: u8,
+    pub fixture_id: u64,
+    pub not_before: i64,
+}
+#[event]
+pub struct Voted {
+    pub question: Pubkey,
+    pub reporter: Pubkey,
+    pub outcome: u64,
+    pub round: u8,
+}
+#[event]
+pub struct Proposed {
+    pub question: Pubkey,
+    pub outcome: u64,
+    pub closes_at: i64,
+}
+#[event]
+pub struct Disputed {
+    pub question: Pubkey,
+    pub disputer: Pubkey,
+    pub proposed: u64,
+    pub bond: u64,
+}
+#[event]
+pub struct Finalized {
+    pub question: Pubkey,
+    pub outcome: u64,
+    pub disputed: bool,
+}
+
+#[error_code]
+pub enum ResolverError {
+    #[msg("Not a reporter")]
+    NotReporter,
+    #[msg("Bad parameters")]
+    BadParams,
+    #[msg("Rule too long")]
+    RuleTooLong,
+    #[msg("Question is not taking votes")]
+    NotVoting,
+    #[msg("Too early to resolve")]
+    TooEarly,
+    #[msg("Outcome not valid for this question kind")]
+    BadOutcome,
+    #[msg("Question has no proposed outcome")]
+    NotProposed,
+    #[msg("Dispute window has closed")]
+    WindowClosed,
+    #[msg("Dispute window is still open")]
+    WindowOpen,
+}

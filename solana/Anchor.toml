@@ -1,0 +1,21 @@
+[toolchain]
+anchor_version = "0.32.1"
+
+[features]
+resolution = true
+skip-lint = false
+
+[programs.localnet]
+terrace_resolver = "Fwtgo5pu1frt6Yac2NmQTD3BtQcJVZ3PSUFaxDXLM7ja"
+terrace = "G6yy4Uc9cMuao7LGaUtxYXWwhWim7eBg6Vz4eccwWnB7"
+
+[programs.devnet]
+terrace_resolver = "Fwtgo5pu1frt6Yac2NmQTD3BtQcJVZ3PSUFaxDXLM7ja"
+terrace = "G6yy4Uc9cMuao7LGaUtxYXWwhWim7eBg6Vz4eccwWnB7"
+
+[provider]
+cluster = "devnet"
+wallet = "~/.config/solana/id.json"
+
+[scripts]
+test = "bun test tests"

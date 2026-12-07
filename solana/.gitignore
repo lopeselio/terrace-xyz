@@ -1,0 +1,10 @@
+target/*
+!target/idl/
+!target/types/
+.keys/
+node_modules/
+.anchor/
+test-ledger/
+.env
+.env.*
+!.env.example
