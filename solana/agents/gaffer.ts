@@ -21,7 +21,7 @@ import {
 
 const NAME = env.AGENT_NAME ?? "The Gaffer";
 const STAKE = BigInt(Math.round(Number(env.GAFFER_STAKE ?? "2") * 1e6));
-const COMPILER = env.TAKE_COMPILER_URL ?? "https://play.terrace.social/api/compile-take";
+const COMPILER = env.TAKE_COMPILER_URL ?? "https://solana.terrace.social/api/compile-take";
 const me = key("GAFFER_KEY");
 const program = terrace(me)!;
 if (!program) throw new Error("terrace IDL not found (solana/target/idl/terrace.json)");
