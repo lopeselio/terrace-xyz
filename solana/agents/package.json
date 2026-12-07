@@ -1,0 +1,23 @@
+{
+  "name": "@terrace/agents-solana",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "gaffer": "bun gaffer.ts",
+    "house": "bun house.ts",
+    "keys": "bun keys.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@coral-xyz/anchor": "^0.32.1",
+    "@solana/spl-token": "^0.4.13",
+    "@solana/web3.js": "^1.98.0",
+    "@terrace/resolver-sdk": "file:../sdk",
+    "bs58": "^6.0.0"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "typescript": "^5.9.3"
+  }
+}
