@@ -1,0 +1,7 @@
+{
+  "regions": ["fra1"],
+  "functions": {
+    "src/app/api/world/route.ts": { "maxDuration": 60 },
+    "src/app/api/jupiter/**/*.ts": { "maxDuration": 30 }
+  }
+}
