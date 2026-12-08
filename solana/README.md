@@ -12,7 +12,6 @@ MCP: `claude mcp add terrace-solana -- npx -y terrace-solana-mcp`
 | [lopeselio/terrace-solana](https://github.com/lopeselio/terrace-solana) | This repo: both Anchor programs, the Next.js app, resolver node, CRE workflow, Envio indexer, agents, MCP |
 | [lopeselio/terrace-resolver](https://github.com/lopeselio/terrace-resolver) | Terrace Resolver on its own (MIT): program, SDK, reporter node, any-API sources and attestations, Chainlink CRE workflow |
 | [lopeselio/terrace-solana-mcp](https://github.com/lopeselio/terrace-solana-mcp) | MCP server for AI agents, on npm as [`terrace-solana-mcp`](https://www.npmjs.com/package/terrace-solana-mcp) |
-| [lopeselio/terrace-xyz](https://github.com/lopeselio/terrace-xyz/tree/solana-v2) | Monorepo with full history (branch `solana-v2`): the Solana build, the demo video sources, the earlier Monad build |
 | [lopeselio/terrace-mcp](https://github.com/lopeselio/terrace-mcp) | The earlier Monad MCP server (prior work, for reference) |
 
 Fans play together in match rooms and league chats. Any message ("Haaland scores in the first half")
