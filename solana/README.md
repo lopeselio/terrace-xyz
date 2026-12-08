@@ -2,8 +2,18 @@
 
 **A social sports prediction game, and the open resolution layer it settles on.**
 
-Live on devnet: **https://solana.terrace.social** · Resolver: **https://github.com/lopeselio/terrace-resolver** ·
+Live on devnet: **https://solana.terrace.social** ·
 MCP: `claude mcp add terrace-solana -- npx -y terrace-solana-mcp`
+
+**Solana Perps & Prediction Markets hackathon:** [project submission](https://hackathons.solana.com/hackathons/perps-and-prediction-markets/projects/42c1a6ba-ae65-4b6b-af7d-74a876b4af78) · [launch post on X](https://x.com/ElioCodes/status/2130387628696666536)
+
+| Repository | What's in it |
+|---|---|
+| [lopeselio/terrace-solana](https://github.com/lopeselio/terrace-solana) | This repo: both Anchor programs, the Next.js app, resolver node, CRE workflow, Envio indexer, agents, MCP |
+| [lopeselio/terrace-resolver](https://github.com/lopeselio/terrace-resolver) | Terrace Resolver on its own (MIT): program, SDK, reporter node, any-API sources and attestations, Chainlink CRE workflow |
+| [lopeselio/terrace-solana-mcp](https://github.com/lopeselio/terrace-solana-mcp) | MCP server for AI agents, on npm as [`terrace-solana-mcp`](https://www.npmjs.com/package/terrace-solana-mcp) |
+| [lopeselio/terrace-xyz](https://github.com/lopeselio/terrace-xyz/tree/solana-v2) | Monorepo with full history (branch `solana-v2`): the Solana build, the demo video sources, the earlier Monad build |
+| [lopeselio/terrace-mcp](https://github.com/lopeselio/terrace-mcp) | The earlier Monad MCP server (prior work, for reference) |
 
 Fans play together in match rooms and league chats. Any message ("Haaland scores in the first half")
 becomes a market friends can back or fade, a 1v1 challenge sent by link, or a leg of the weekly acca.
