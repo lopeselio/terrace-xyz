@@ -13,6 +13,15 @@ Social football predictions on Solana: any chat take becomes a market, settled b
 - **MCP server (npm):** https://www.npmjs.com/package/terrace-solana-mcp (`claude mcp add terrace-solana -- npx -y terrace-solana-mcp`)
 - **Video (2:59):** attach `Terrace-Solana-Demo-review6.mp4` (or its YouTube/Loom link)
 
+## Repositories (all public)
+| Repo | What's in it |
+| --- | --- |
+| [lopeselio/terrace-solana](https://github.com/lopeselio/terrace-solana) | Terrace on Solana: both Anchor programs, the Next.js app, resolver node, CRE workflow, Envio indexer, agents, MCP |
+| [lopeselio/terrace-resolver](https://github.com/lopeselio/terrace-resolver) | Terrace Resolver on its own (MIT): program, SDK, reporter node, any-API sources and attestations, Chainlink CRE workflow |
+| [lopeselio/terrace-solana-mcp](https://github.com/lopeselio/terrace-solana-mcp) | MCP server for AI agents, published on npm as [`terrace-solana-mcp`](https://www.npmjs.com/package/terrace-solana-mcp) |
+| [lopeselio/terrace-xyz](https://github.com/lopeselio/terrace-xyz/tree/solana-v2) | Monorepo with full history (branch `solana-v2`): the Solana build, the demo video sources, and the earlier Monad build |
+| [lopeselio/terrace-mcp](https://github.com/lopeselio/terrace-mcp) | The earlier Monad MCP server (prior work, for reference) |
+
 ## Category / wedge
 Prediction markets (consumer)
 
