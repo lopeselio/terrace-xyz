@@ -14,7 +14,7 @@ rsync -az --delete -e "$SSH" --exclude node_modules --exclude bun.lock --exclude
 rsync -az --ignore-existing -e "$SSH" agents/.house-state.json $VM:$D/agents/ 2>/dev/null || true
 rsync -az -e "$SSH" target/types target/idl $VM:$D/target/
 rsync -az -e "$SSH" .keys/reporter-1.json .keys/reporter-2.json .keys/reporter-3.json \
-  .keys/gaffer.json .keys/house.json .keys/onboarding.json $VM:$D/.keys/
+  .keys/gaffer.json .keys/house.json .keys/onboarding.json .keys/pmamm.json $VM:$D/.keys/
 
 # Push alerts: a timer pokes the app's /api/push/run with its cron key (from app/.env.local, never printed).
 grep -E '^PUSH_CRON_KEY=' app/.env.local | tr -d '"' | $SSH $VM "umask 077; cat > $D/.push.env"
