@@ -15,7 +15,7 @@ import "@/styles/resolver.css";
 
 type Q = {
   address: string; kind: number; kindName: string; fixtureId: number; creator: string; createdAt: number; notBefore: number;
-  state: number; stateName: string; round: number; votes: number; agreeing: number; outcome: string | null; proposedAt: number;
+  state: number; stateName: string; round: number; votes: number; cre?: boolean; agreeing: number; outcome: string | null; proposedAt: number;
   finalizedAt: number; disputeEndsAt: number | null; disputed: boolean; text: string | null; rule: string;
 };
 type Data = { config: { reporters: number; quorum: number; disputeWindow: number; disputeBond: number; questionCount: number } | null; questions: Q[]; at: number };
@@ -32,7 +32,7 @@ export function ResolverPlayground() {
   const [now, setNow] = useState(() => Math.floor(Date.now() / 1000));
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [filter, setFilter] = useState<"all" | "live">("all");
+  const [filter, setFilter] = useState<"all" | "live" | "cre">("all");
 
   const load = useCallback(() => {
     fetch("/api/resolver")
@@ -71,7 +71,7 @@ export function ResolverPlayground() {
     }
   }
 
-  const list = (data?.questions ?? []).filter((q) => filter === "all" || q.state === 1 || q.state === 2);
+  const list = (data?.questions ?? []).filter((q) => (filter === "cre" ? q.cre : filter === "all" || q.state === 1 || q.state === 2));
   const c = data?.config;
 
   return (
@@ -87,7 +87,7 @@ export function ResolverPlayground() {
             </div>
           </div>
           <ol className="rv-steps">
-            <li><b>Reporters read the match.</b> Independent reporters (match-data readers and an AI judge) each vote an answer.</li>
+            <li><b>Reporters read the match.</b> Independent reporters each vote an answer: match-data readers, an AI judge, and a <b>Chainlink CRE</b> workflow whose nodes reach consensus off-chain and report on-chain through a forwarder. For match results, CRE casts the deciding vote.</li>
             <li><b>Enough of them agree.</b> Once {c ? c.quorum : "a quorum"} of {c ? c.reporters : "the"} reporters agree, the answer is proposed.</li>
             <li><b>Anyone can object.</b> A dispute window opens{c ? ` (${Math.round(c.disputeWindow / 60)} minutes)` : ""}. Think it&apos;s wrong? Dispute it with a small bond{c ? ` (${c.disputeBond} SOL)` : ""}.</li>
             <li><b>A second round decides.</b> A disputed answer goes back to the reporters; their second answer is final. Right objections get the bond back.</li>
@@ -101,6 +101,7 @@ export function ResolverPlayground() {
           <div className="row" style={{ gap: 6, marginLeft: "auto" }}>
             <button className={`chip${filter === "all" ? " on" : ""}`} onClick={() => setFilter("all")}>All</button>
             <button className={`chip${filter === "live" ? " on" : ""}`} onClick={() => setFilter("live")}>Open to dispute</button>
+            <button className={`chip${filter === "cre" ? " on" : ""}`} onClick={() => setFilter("cre")}>Chainlink CRE</button>
           </div>
         </SectionHead>
         {error && <p className="error" style={{ margin: "6px 0" }}>{error}</p>}
@@ -113,6 +114,7 @@ export function ResolverPlayground() {
               <div key={q.address} className="card rv-q">
                 <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
                   <Badge tone={TONE[q.state] ?? "open"}>{q.stateName}</Badge>
+                  {q.cre && <Badge tone="chainlink">Chainlink CRE voted</Badge>}
                   <span className="umeta">{q.kindName}{q.round ? ` · round ${q.round + 1}` : ""}</span>
                   <a className="umeta rv-link" href={explorer(q.address, "address")} target="_blank" rel="noreferrer">Account <Icon name="share" size={11} /></a>
                 </div>

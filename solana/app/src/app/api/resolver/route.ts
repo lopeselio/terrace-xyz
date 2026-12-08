@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 import { getChain } from "@/lib/server/chainIndex";
 import { decodeScore, Q_STATE_NAME, VOID } from "@/lib/solana/pda";
 
+// Chainlink CRE forwarder authority PDA (solana/cre): a reporter like any other.
+const CRE_FORWARDER = "DweqP1JTycLVd4qKsAjiKm4svMeWg5WTU6nf6aYaRdge";
+
 export const dynamic = "force-dynamic";
 
 /** What an outcome means, in words. */
@@ -26,7 +29,8 @@ export async function GET() {
   const c = chain.resolverConfig;
   const questions = [...chain.questions]
     .sort((a, b) => b.createdAt - a.createdAt)
-    .slice(0, 80)
+    // The newest 80, plus every question Chainlink CRE has voted on.
+    .filter((q, i) => i < 80 || q.votes.some((v) => String(v.reporter) === CRE_FORWARDER))
     .map((q) => ({
       address: q.address,
       kind: q.kind,
@@ -39,6 +43,8 @@ export async function GET() {
       stateName: Q_STATE_NAME[q.state] ?? "Unknown",
       round: q.round,
       votes: q.votes.length,
+      // The Chainlink CRE workflow votes through its forwarder PDA, one of the resolver's reporters.
+      cre: q.votes.some((v) => String(v.reporter) === CRE_FORWARDER),
       agreeing: q.votes.length ? Math.max(...q.votes.map((v) => q.votes.filter((w) => w.outcome === v.outcome).length)) : 0,
       outcome: readable(q.kind, q.outcome, q.state),
       proposedAt: q.proposedAt,
