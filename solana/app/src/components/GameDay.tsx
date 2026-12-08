@@ -9,6 +9,7 @@ import { Header, shareLink } from "./Header";
 import { Icon } from "./Icon";
 import { MarketCard, fixtureOf, marketOdds, marketPick, marketTitle, useOpenMarkets, type OpenMarket } from "./MarketCard";
 import { OnboardingPanel } from "./Onboarding";
+import { WorldPositions, useWorldPositions } from "./WorldTrade";
 import { announceCollected } from "./OutcomePopup";
 import { Avatar, Badge, Crest, Empty, LeagueLogo, SectionHead, SkeletonCards, money } from "./ui";
 import { useAccount } from "@/lib/account";
@@ -121,6 +122,7 @@ export function GameDay({ fan }: { fan?: string }) {
             {upcoming.map((g) => <MatchBoard key={g.fixture} g={g} busy={busy} onCollect={watching ? undefined : collectBet} />)}
           </div>
         )}
+        {!watching && <WorldOnGameDay />}
         {accas.length > 0 && (
           <div className="sec">
             <SectionHead title="Parlays riding" more="All" href="/acca" />
@@ -437,5 +439,17 @@ export function GameDayStrip() {
       </span>
       <Icon name="chevronRight" size={16} />
     </Link>
+  );
+}
+
+/** Real-money World positions next to the free game: value and profit so far, sell from here. */
+function WorldOnGameDay() {
+  const { positions, refresh } = useWorldPositions();
+  if (!positions?.length) return null;
+  return (
+    <div className="sec">
+      <SectionHead title="On World" more="world.xyz" href="https://world.xyz"><Badge tone="amber" icon="dollar">Real money</Badge></SectionHead>
+      <WorldPositions title="Your World positions" positions={positions} onChange={refresh} />
+    </div>
   );
 }
