@@ -1,0 +1,64 @@
+"""One instruction a fan (or an agent) sent to the Terrace game program."""
+type TerraceAction {
+  id: ID!
+  kind: String! @index
+  signer: String! @index
+  signature: String!
+  slot: BigInt!
+  time: Int!
+  """Stake in raw test-dollar units (6 dp), when the instruction carries one."""
+  stake: BigInt
+}
+
+"""Running totals per fan."""
+type Fan {
+  id: ID!
+  actions: Int!
+  staked: BigInt!
+  firstSeen: Int!
+  lastSeen: Int!
+}
+
+"""A step in the life of a resolver question: create, vote, CRE report, dispute, finalize."""
+type ResolverEvent {
+  id: ID!
+  kind: String! @index
+  question: String! @index
+  """Reporter or CRE forwarder authority (empty for finalize)."""
+  actor: String!
+  """Voted outcome (vote only)."""
+  outcome: BigInt
+  signature: String!
+  slot: BigInt!
+  time: Int!
+}
+
+"""A pm-AMM market (any creator; Terrace's are named "#<fixture> ...")."""
+type PmMarket {
+  id: ID!
+  name: String!
+  fixtureId: Int @index
+  authority: String! @index
+  endTs: BigInt!
+  openingPriceBps: Int!
+  trades: Int!
+  volume: BigInt!
+  resolved: Boolean!
+  winner: String
+  createdAt: Int!
+}
+
+"""One pm-AMM swap. usdc is the USDC leg (in for buys, out for sells), shares the outcome-token leg."""
+type PmTrade {
+  id: ID!
+  market: String! @index
+  trader: String! @index
+  direction: String!
+  side: String!
+  buy: Boolean!
+  usdc: BigInt!
+  shares: BigInt!
+  signature: String!
+  slot: BigInt!
+  time: Int!
+}

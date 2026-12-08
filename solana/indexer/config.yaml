@@ -1,0 +1,21 @@
+# yaml-language-server: $schema=./node_modules/envio/svm.schema.json
+# Terrace on Solana devnet, indexed by Envio HyperIndex over HyperSync:
+#   - the Terrace game program (bets, 1v1s, parlays, leagues, picks),
+#   - the Terrace Resolver (questions, reporter votes, Chainlink CRE reports, disputes, finals),
+#   - PREDICT's pm-AMM, where Terrace runs a live market per big match.
+name: terrace-solana
+description: Terrace social football predictions on Solana devnet
+ecosystem: svm
+chains:
+  - id: solana-devnet
+    start_slot: 530600000
+programs:
+  - name: Terrace
+    program_id: G6yy4Uc9cMuao7LGaUtxYXWwhWim7eBg6Vz4eccwWnB7
+    idl: ./idls/terrace.json
+  - name: Resolver
+    program_id: Fwtgo5pu1frt6Yac2NmQTD3BtQcJVZ3PSUFaxDXLM7ja
+    idl: ./idls/terrace_resolver.json
+  - name: PmAmm
+    program_id: GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y
+    idl: ./idls/pm_amm.json
