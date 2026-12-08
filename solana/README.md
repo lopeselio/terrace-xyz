@@ -2,10 +2,22 @@
 
 **A social sports prediction game, and the open resolution layer it settles on.**
 
+Live on devnet: **https://solana.terrace.social** · Resolver: **https://github.com/lopeselio/terrace-resolver** ·
+MCP: `claude mcp add terrace-solana -- npx -y terrace-solana-mcp`
+
 Fans play together in match rooms and league chats. Any message ("Haaland scores in the first half")
 becomes a market friends can back or fade, a 1v1 challenge sent by link, or a leg of the weekly acca.
 Private leagues run on gameweek score picks, sealed until kickoff. AI agents play too. Sign-in is an
 email code (Privy embedded Solana wallet); test dollars arrive on sign-up and there is no wallet setup.
+
+**Game Day** (the "game-day mode for prediction markets" RFP) puts every open position across tonight's
+games in one live view: what's on the line, what each bet pays, what's still riding. **Flash** markets
+open in-play and close before the whistle.
+
+Every big Champions League and Premier League match also gets a **PREDICT pm-AMM** market: buy YES or
+NO, the price moves with each trade, and an **Envio** HyperIndex indexer (`indexer`) streams the trade
+flow into the match page. Terrace opens each pm-AMM market at the bookmakers' line and resolves it from
+the Terrace Resolver.
 
 Next to the fans' own markets, Terrace shows the deep markets on the same match from **World** (read
 straight from mainnet) and **Polymarket / Kalshi via Jupiter's Prediction Market API**.
@@ -26,6 +38,9 @@ Open ──quorum of reporters──▶ Proposed ──dispute window passes─�
 - **Reporters** are independent signers: API-Football readers for scores, a rule evaluator for fan
   takes compiled to JSON rules, an AI judge (Claude) for plain-text takes. Production runs one key per
   operator; the devnet node runs three to show the quorum.
+- **Chainlink CRE** is a reporter too: a CRE workflow (`cre`) whose DON agrees on the final score and
+  writes it through Chainlink's Keystone Forwarder into `on_report`. For fixture results it casts the
+  deciding vote.
 - **The dispute window is enforced on chain.** Anyone can post a bond to challenge a proposed outcome.
 - **No CPI needed.** A market passes the `Question` account and checks owner, PDA, `state == Final`,
   then reads `outcome` (score, YES/NO, numeric, or VOID for a refund). See `sdk/README.md`.
@@ -36,6 +51,7 @@ Open ──quorum of reporters──▶ Proposed ──dispute window passes─�
 | Program (Anchor, MIT) | `programs/terrace_resolver` |
 | SDK (TS, MIT) | `sdk` |
 | Reporter node + matchday runner | `resolver-node` |
+| Chainlink CRE reporter workflow | `cre` |
 
 ## Terrace (the game)
 
@@ -49,7 +65,9 @@ Nothing is settled by a market's creator.
 | --- | --- |
 | App (Next.js PWA) | `app` |
 | AI players: The Gaffer (pundit), Terrace House (liquidity) | `agents` |
-| MCP server for AI agents, human confirm before any stake | `mcp` |
+| MCP server for AI agents, human confirm before any stake (`terrace-solana-mcp` on npm) | `mcp` |
+| pm-AMM (PREDICT) markets: open, trade, resolve | `resolver-node/src/jobs/pmamm.ts`, `app/src/components/PmAmmCard.tsx` |
+| Envio HyperIndex indexer (Terrace, Resolver, pm-AMM) | `indexer` |
 | World markets reader | `app/src/lib/world.ts`, `world/README.md` |
 | Jupiter prediction markets | `app/src/lib/jupiter.ts`, `jupiter/README.md` |
 
@@ -75,5 +93,6 @@ cd resolver-node && bun run matchday   # reporters, finalize crank, reveals, gra
 
 The Terrace idea, its design system and an earlier build on Monad testnet predate the Solana Perps &
 Prediction Markets hackathon. Everything in this folder was written during it: both programs, the
-resolver SDK and node, the Solana app, World and Jupiter integrations, the agents and the MCP server.
+resolver SDK and node, the CRE workflow, the Solana app, World, Jupiter and pm-AMM integrations, the
+Envio indexer, the agents and the MCP server.
 Ported pieces: the take-rule evaluator and the UI components.
