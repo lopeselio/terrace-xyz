@@ -8,8 +8,17 @@
 //!
 //! Markets read a `Question` account directly: owner == this program, `state == FINAL`,
 //! then `outcome`. No CPI needed.
+//!
+//! Any API can be a reporter. A reporter is an ed25519 key: it can vote by signing a
+//! transaction (`vote`), arrive through Chainlink CRE (`on_report`), or sign a small
+//! attestation off chain that anyone relays (`submit_attestation`). The attestation path
+//! means a data provider, an exchange's settlement feed, another oracle network or a
+//! TEE needs only a signing key: no Solana wallet, no SOL, no program of its own.
+//! If no quorum forms long after the event, `void_stale` refunds everyone instead of
+//! leaving markets stuck.
 
 use anchor_lang::prelude::*;
+use anchor_lang::solana_program::sysvar::instructions as ix_sysvar;
 use anchor_lang::system_program;
 
 declare_id!("Fwtgo5pu1frt6Yac2NmQTD3BtQcJVZ3PSUFaxDXLM7ja");
@@ -30,6 +39,29 @@ pub const YES: u64 = 1;
 pub const NO: u64 = 2;
 pub const VOID: u64 = u64::MAX;
 pub const SCORE_FLAG: u64 = 1 << 32;
+
+/// Domain tag of a signed attestation. The signed message is
+/// `ATTEST_DOMAIN || program id || question || round (u8) || outcome (u64 LE)`: 92 bytes,
+/// bound to one question and one voting round, so it can't be replayed elsewhere.
+/// The native Ed25519 signature-verify program.
+pub const ED25519_PROGRAM: Pubkey = pubkey!("Ed25519SigVerify111111111111111111111111111");
+
+pub const ATTEST_DOMAIN: &[u8; 19] = b"TERRACE_RESOLVER_V1";
+pub const ATTEST_LEN: usize = 19 + 32 + 32 + 1 + 8;
+
+/// A question with no settled answer this long after `not_before` can be voided by anyone,
+/// so every market on it refunds rather than staying locked.
+pub const STALE_AFTER: i64 = 7 * 24 * 60 * 60;
+
+pub fn attestation_message(question: &Pubkey, round: u8, outcome: u64) -> [u8; ATTEST_LEN] {
+    let mut m = [0u8; ATTEST_LEN];
+    m[..19].copy_from_slice(ATTEST_DOMAIN);
+    m[19..51].copy_from_slice(crate::ID.as_ref());
+    m[51..83].copy_from_slice(question.as_ref());
+    m[83] = round;
+    m[84..].copy_from_slice(&outcome.to_le_bytes());
+    m
+}
 
 /// Decodes a fixture outcome into (home, away). None for VOID or malformed.
 pub fn decode_score(outcome: u64) -> Option<(u8, u8)> {
@@ -193,6 +225,49 @@ pub mod terrace_resolver {
         )
     }
 
+    /// Any API as a reporter. The transaction carries an Ed25519 signature-verify instruction
+    /// (right before this one) over `attestation_message(question, round, outcome)`; the
+    /// signing key must be a registered reporter. Anyone can relay it and pay the fee.
+    pub fn submit_attestation(ctx: Context<SubmitAttestation>, outcome: u64) -> Result<()> {
+        let a = ctx.accounts;
+        let expected = attestation_message(&a.question.key(), a.question.round, outcome);
+        let signer = verified_ed25519_signer(&a.instructions.to_account_info(), &expected)?;
+        record_vote(
+            &a.config,
+            &mut a.question,
+            signer,
+            outcome,
+            &a.disputer.to_account_info(),
+            &a.treasury.to_account_info(),
+        )
+    }
+
+    /// Liveness: if reporters never agree (an API dies, a match is abandoned and nobody
+    /// reports), anyone can settle the question as VOID a week after it was due, and every
+    /// market on it refunds. A pending dispute bond goes back to the disputer.
+    pub fn void_stale(ctx: Context<VoidStale>) -> Result<()> {
+        let now = Clock::get()?.unix_timestamp;
+        let q = &mut ctx.accounts.question;
+        require!(
+            q.state == STATE_OPEN || q.state == STATE_DISPUTED,
+            ResolverError::NotVoting
+        );
+        require!(now >= q.not_before + STALE_AFTER, ResolverError::TooEarly);
+        let bond = q.bond;
+        if bond > 0 {
+            require_keys_eq!(ctx.accounts.disputer.key(), q.disputer, ResolverError::BadParams);
+            q.bond = 0;
+            let from = q.to_account_info();
+            **from.try_borrow_mut_lamports()? -= bond;
+            **ctx.accounts.disputer.to_account_info().try_borrow_mut_lamports()? += bond;
+        }
+        q.state = STATE_FINAL;
+        q.outcome = VOID;
+        q.finalized_at = now;
+        emit!(Finalized { question: q.key(), outcome: VOID, disputed: false });
+        Ok(())
+    }
+
     pub fn dispute(ctx: Context<Dispute>) -> Result<()> {
         let config = &ctx.accounts.config;
         let now = Clock::get()?.unix_timestamp;
@@ -294,6 +369,32 @@ fn record_vote<'info>(
     }
     emit!(Finalized { question: q.key(), outcome, disputed: true });
     Ok(())
+}
+
+/// The instruction right before this one must be a single-signature Ed25519 verify whose
+/// key, signature and message all live in its own data, and whose message is `expected`.
+/// The runtime has already checked the signature; this returns the key that signed.
+fn verified_ed25519_signer(instructions: &AccountInfo, expected: &[u8]) -> Result<Pubkey> {
+    let current = ix_sysvar::load_current_index_checked(instructions)? as usize;
+    require!(current > 0, ResolverError::BadAttestation);
+    let ix = ix_sysvar::load_instruction_at_checked(current - 1, instructions)?;
+    require_keys_eq!(ix.program_id, ED25519_PROGRAM, ResolverError::BadAttestation);
+    let d = &ix.data;
+    // [count u8, pad u8, then per signature 7 x u16: sig_off, sig_ix, pk_off, pk_ix, msg_off, msg_len, msg_ix]
+    require!(d.len() >= 16 && d[0] == 1, ResolverError::BadAttestation);
+    let u = |i: usize| u16::from_le_bytes([d[i], d[i + 1]]);
+    let (pk_off, msg_off, msg_len) = (u(6) as usize, u(10) as usize, u(12) as usize);
+    // every piece must come from this same instruction (index u16::MAX)
+    require!(
+        u(4) == u16::MAX && u(8) == u16::MAX && u(14) == u16::MAX,
+        ResolverError::BadAttestation
+    );
+    require!(
+        d.len() >= pk_off + 32 && d.len() >= msg_off + msg_len,
+        ResolverError::BadAttestation
+    );
+    require!(&d[msg_off..msg_off + msg_len] == expected, ResolverError::BadAttestation);
+    Ok(Pubkey::try_from(&d[pk_off..pk_off + 32]).map_err(|_| error!(ResolverError::BadAttestation))?)
 }
 
 fn check_reporters(reporters: &[Pubkey], quorum: u8) -> Result<()> {
@@ -453,6 +554,32 @@ pub struct OnReport<'info> {
 }
 
 #[derive(Accounts)]
+pub struct SubmitAttestation<'info> {
+    #[account(seeds = [b"config"], bump = config.bump)]
+    pub config: Account<'info, ResolverConfig>,
+    #[account(mut, seeds = [b"question", question.id.as_ref()], bump = question.bump)]
+    pub question: Account<'info, Question>,
+    /// CHECK: checked against question.disputer when a bond is paid.
+    #[account(mut)]
+    pub disputer: UncheckedAccount<'info>,
+    /// CHECK: checked against config.treasury when a bond is paid.
+    #[account(mut)]
+    pub treasury: UncheckedAccount<'info>,
+    /// CHECK: the instructions sysvar, read to find the Ed25519 verify instruction.
+    #[account(address = ix_sysvar::ID)]
+    pub instructions: UncheckedAccount<'info>,
+}
+
+#[derive(Accounts)]
+pub struct VoidStale<'info> {
+    #[account(mut, seeds = [b"question", question.id.as_ref()], bump = question.bump)]
+    pub question: Account<'info, Question>,
+    /// CHECK: gets a pending dispute bond back; checked against question.disputer.
+    #[account(mut)]
+    pub disputer: UncheckedAccount<'info>,
+}
+
+#[derive(Accounts)]
 pub struct Dispute<'info> {
     #[account(seeds = [b"config"], bump = config.bump)]
     pub config: Account<'info, ResolverConfig>,
@@ -536,4 +663,6 @@ pub enum ResolverError {
     WindowClosed,
     #[msg("Dispute window is still open")]
     WindowOpen,
+    #[msg("Missing or invalid signed attestation")]
+    BadAttestation,
 }
