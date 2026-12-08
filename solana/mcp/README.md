@@ -9,19 +9,18 @@ The Solana port of [`terrace-mcp`](../../monad/mcp) (Monad). Test dollars only.
 
 ## Add it to Claude Code
 
-Needs [Bun](https://bun.sh). From this folder run `bun install` once, then:
-
 ```bash
-claude mcp add terrace-solana \
-  -e SOLANA_RPC_URL=https://api.devnet.solana.com \
-  -e TERRACE_APP_URL=https://<the Terrace Solana app> \
-  -- bun "$(pwd)/src/index.ts"
+claude mcp add terrace-solana -- npx -y terrace-solana-mcp
 ```
 
 Add `-s user` to have it in every project. Then ask *"Show my Terrace account"*: the first call creates
 the agent's keypair (`~/.config/terrace/agent.json`) and asks the app's onboarding for test dollars.
+Needs Node 20+. Optional env: `SOLANA_RPC_URL` (default public devnet), `TERRACE_APP_URL`
+(default https://solana.terrace.social), `TERRACE_MAX_STAKE` (default 25), `TERRACE_KEYPAIR`.
 
-Claude Desktop / Cursor: `{ "command": "bun", "args": ["/abs/path/solana/mcp/src/index.ts"], "env": { … } }`.
+Claude Desktop / Cursor: `{ "command": "npx", "args": ["-y", "terrace-solana-mcp"] }`.
+
+From a checkout of the repo instead: `bun install && bun src/index.ts`.
 
 ## Tools
 

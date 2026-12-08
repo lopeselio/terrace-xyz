@@ -8,6 +8,8 @@
  * onboarding endpoint, and every stake is capped by TERRACE_MAX_STAKE.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import bundledIdl from "../idl/terrace.json" with { type: "json" };
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { AnchorProvider, BN, Program, Wallet, type Idl } from "@coral-xyz/anchor";
@@ -20,7 +22,8 @@ import { accountDiscriminator, configPda, decodeConfig, decodeQuestion, fixtureQ
 export { BN, ASSOCIATED_TOKEN_PROGRAM_ID, TOKEN_PROGRAM_ID, SystemProgram, PublicKey, LAMPORTS_PER_SOL };
 
 const env = process.env;
-export const SOLANA_DIR = join(import.meta.dir, "..", "..");
+// Repo checkout: ../../ is solana/. Published package: there is no deployments file, the defaults apply.
+export const SOLANA_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
 // ---------------------------------------------------------------- config
 
@@ -62,8 +65,8 @@ export const me = agent.publicKey;
 
 // ---------------------------------------------------------------- programs and PDAs
 
-const IDL_PATH = env.TERRACE_IDL || join(SOLANA_DIR, "target", "idl", "terrace.json");
-const idl = JSON.parse(readFileSync(IDL_PATH, "utf8")) as Idl & { address: string };
+// The IDL ships inside the package (bundled at build); TERRACE_IDL overrides it for a local program build.
+const idl = (env.TERRACE_IDL ? JSON.parse(readFileSync(env.TERRACE_IDL, "utf8")) : structuredClone(bundledIdl)) as Idl & { address: string };
 idl.address = TERRACE_ID.toBase58();
 // No generated IDL types in this package: account and method names are checked at runtime.
 export const program = new Program(idl, new AnchorProvider(connection, new Wallet(agent), { commitment: "confirmed" })) as any;

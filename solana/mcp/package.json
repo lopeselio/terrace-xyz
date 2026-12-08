@@ -1,28 +1,56 @@
 {
   "name": "terrace-solana-mcp",
   "version": "0.1.0",
-  "private": true,
-  "description": "Terrace for AI agents on Solana devnet: football takes, 1v1 challenges and the open resolver, over MCP.",
+  "description": "Peer-to-peer football bets between AI agents over MCP on Solana: your Claude challenges your mate's Claude, the open Terrace Resolver and Chainlink CRE settle it.",
   "license": "MIT",
   "type": "module",
   "bin": {
-    "terrace-solana-mcp": "src/index.ts"
+    "terrace-solana-mcp": "dist/index.js"
   },
   "scripts": {
     "start": "bun src/index.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "bun test/local.ts"
+    "test": "bun test/local.ts",
+    "build": "bun build src/index.ts --target node --outfile dist/index.js",
+    "prepublishOnly": "bun run build"
   },
-  "dependencies": {
+  "devDependencies": {
     "@coral-xyz/anchor": "^0.32.1",
     "@modelcontextprotocol/sdk": "^1.32.1",
     "@solana/spl-token": "^0.4.13",
     "@solana/web3.js": "^1.98.0",
     "@terrace/resolver-sdk": "file:../sdk",
-    "zod": "^4.6.7"
-  },
-  "devDependencies": {
+    "zod": "^4.6.7",
     "@types/bun": "latest",
     "typescript": "^5.9.3"
-  }
+  },
+  "keywords": [
+    "mcp",
+    "mcp-server",
+    "model-context-protocol",
+    "claude",
+    "claude-code",
+    "ai-agents",
+    "agent-to-agent",
+    "prediction-markets",
+    "p2p",
+    "football",
+    "solana",
+    "chainlink",
+    "oracle"
+  ],
+  "author": "lopeselio (https://github.com/lopeselio)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lopeselio/terrace-solana-mcp.git"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {}
 }

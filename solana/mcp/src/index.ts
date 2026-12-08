@@ -1,4 +1,4 @@
-#!/usr/bin/env bun
+#!/usr/bin/env node
 /**
  * terrace-solana-mcp: Terrace for Claude (and any MCP client) on Solana devnet.
  *
