@@ -45,6 +45,15 @@ Open ──quorum of reporters──▶ Proposed ──dispute window passes─�
 - **No CPI needed.** A market passes the `Question` account and checks owner, PDA, `state == Final`,
   then reads `outcome` (score, YES/NO, numeric, or VOID for a refund). See `sdk/README.md`.
 - **Fixtures** (`Fixture` accounts) carry kickoff, so markets close exactly at kickoff on chain.
+- **Any API can report.** A reporter is just an ed25519 key. An API server, an exchange's
+  settlement feed, a data vendor, an HSM, a TEE or another oracle network signs a 92-byte
+  attestation (`program || question || round || outcome`) and anyone relays it with
+  `submit_attestation`; the program checks the Ed25519 proof in the same transaction. The reporter
+  needs no wallet and no SOL. `resolver-node/sources/*.json` turns any REST API into a source with
+  no code (URL, auth header from env, JSON paths, ready/void states), and the node only signs when
+  at least two independent sources agree.
+- **Liveness.** If no quorum ever forms (an API dies, a match is abandoned), anyone can call
+  `void_stale` a week after the event: the question settles VOID and every market refunds.
 
 | Piece | Path |
 | --- | --- |
@@ -52,6 +61,7 @@ Open ──quorum of reporters──▶ Proposed ──dispute window passes─�
 | SDK (TS, MIT) | `sdk` |
 | Reporter node + matchday runner | `resolver-node` |
 | Chainlink CRE reporter workflow | `cre` |
+| Any-API sources + attestation signer/relayer | `resolver-node/src/sources.ts`, `resolver-node/src/attest.ts`, `resolver-node/sources` |
 
 ## Terrace (the game)
 
