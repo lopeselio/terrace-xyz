@@ -51,7 +51,7 @@
     "tr": "push"
    }
   ],
-  "vo": "Sign in with just your email. Privy opens your Solana account in seconds: no seed phrase, no extension, and test dollars ready to play.",
+  "vo": "Sign in with just your email. Privy opens your Solana account in seconds, with test dollars ready to play.",
   "logos": [
    [
     "privy.png",
@@ -110,7 +110,7 @@
     "tr": "fade"
    }
   ],
-  "vo": "Markets has every open call across seventeen leagues: tap a price and the bet is placed. Short on time? Swipe right to back, left to fade."
+  "vo": "Markets has every open call across seventeen leagues. Tap a price to bet, or swipe right to back and left to fade."
  },
  {
   "id": "flash",
@@ -142,7 +142,7 @@
   "subs": [
    "Every big match gets a PREDICT pm-AMM market",
    "Buy YES or NO: the price moves with each trade",
-   "Envio indexes the live flow; Polymarket via Jupiter below"
+   "Envio indexes the live trade flow"
   ],
   "logos": [
    [
@@ -152,14 +152,6 @@
    [
     "envio.png",
     ""
-   ],
-   [
-    "polymarket.png",
-    "Polymarket"
-   ],
-   [
-    "jupiter.png",
-    "Jupiter"
    ]
   ],
   "items": [
@@ -176,7 +168,38 @@
     }
    }
   ],
-  "vo": "Every big match also gets a pm-AMM market from PREDICT. Buy YES or NO, the price moves with each trade, and Envio indexes the flow. Polymarket's prices sit below, through Jupiter."
+  "vo": "Every big match also gets a pm-AMM market from PREDICT. Buy YES or NO, the price moves with each trade, and Envio indexes the flow."
+ },
+ {
+  "id": "world",
+  "title": "World markets",
+  "hot": [
+   "World"
+  ],
+  "subs": [
+   "Live prices from World's API",
+   "Every outcome of tonight's games",
+   "Polymarket through Jupiter too"
+  ],
+  "items": [
+   {
+    "clip": "world",
+    "frames": 496,
+    "f": 0,
+    "tr": "push"
+   }
+  ],
+  "logos": [
+   [
+    "polymarket.png",
+    "Polymarket"
+   ],
+   [
+    "jupiter.png",
+    "Jupiter"
+   ]
+  ],
+  "vo": "World's football markets sit beside ours: live prices from World's API on every outcome of tonight's games, and Polymarket's through Jupiter."
  },
  {
   "id": "take",
@@ -224,7 +247,7 @@
     "tr": "push"
    }
   ],
-  "vo": "Or just say it in the match chat. Tap Make it a market, Terrace AI turns the message into a rule, and once it's published your mates can back or fade it."
+  "vo": "Or say it in the match chat: tap Make it a market, Terrace AI writes the rule, and your mates back or fade it."
  },
  {
   "id": "thesis",

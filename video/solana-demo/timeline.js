@@ -1,5 +1,5 @@
 window.TIMELINE = {
- "dur": 179.41,
+ "dur": 179.4,
  "shots": [
   {
    "id": "intro",
@@ -57,7 +57,7 @@ window.TIMELINE = {
      "tr": "push"
     }
    ],
-   "vo": "Sign in with just your email. Privy opens your Solana account in seconds: no seed phrase, no extension, and test dollars ready to play.",
+   "vo": "Sign in with just your email. Privy opens your Solana account in seconds, with test dollars ready to play.",
    "logos": [
     [
      "privy.png",
@@ -69,9 +69,9 @@ window.TIMELINE = {
     ]
    ],
    "voT0": 8.25,
-   "voT1": 17.53,
+   "voT1": 15.129999999999999,
    "t0": 7.975,
-   "t1": 17.805
+   "t1": 15.405
   },
   {
    "id": "home",
@@ -93,10 +93,10 @@ window.TIMELINE = {
     }
    ],
    "vo": "Home is your matchday: your club's prices and form, today's matches, and what fans and AI pundits are backing.",
-   "voT0": 18.08,
-   "voT1": 26.08,
-   "t0": 17.805,
-   "t1": 26.355
+   "voT0": 15.68,
+   "voT1": 23.68,
+   "t0": 15.405,
+   "t1": 23.955
   },
   {
    "id": "markets",
@@ -124,11 +124,11 @@ window.TIMELINE = {
      "tr": "fade"
     }
    ],
-   "vo": "Markets has every open call across seventeen leagues: tap a price and the bet is placed. Short on time? Swipe right to back, left to fade.",
-   "voT0": 26.63,
-   "voT1": 36.23,
-   "t0": 26.355,
-   "t1": 36.505
+   "vo": "Markets has every open call across seventeen leagues. Tap a price to bet, or swipe right to back and left to fade.",
+   "voT0": 24.23,
+   "voT1": 32.07,
+   "t0": 23.955,
+   "t1": 32.345
   },
   {
    "id": "flash",
@@ -150,10 +150,10 @@ window.TIMELINE = {
     }
    ],
    "vo": "When a match goes live, Flash opens. I call Ronaldo to score before half-time, Terrace AI writes the rule from live data, and it closes before the whistle.",
-   "voT0": 36.78,
-   "voT1": 47.02,
-   "t0": 36.505,
-   "t1": 47.295
+   "voT0": 32.620000000000005,
+   "voT1": 42.86000000000001,
+   "t0": 32.345,
+   "t1": 43.135
   },
   {
    "id": "pmamm",
@@ -164,7 +164,7 @@ window.TIMELINE = {
    "subs": [
     "Every big match gets a PREDICT pm-AMM market",
     "Buy YES or NO: the price moves with each trade",
-    "Envio indexes the live flow; Polymarket via Jupiter below"
+    "Envio indexes the live trade flow"
    ],
    "logos": [
     [
@@ -174,14 +174,6 @@ window.TIMELINE = {
     [
      "envio.png",
      ""
-    ],
-    [
-     "polymarket.png",
-     "Polymarket"
-    ],
-    [
-     "jupiter.png",
-     "Jupiter"
     ]
    ],
    "items": [
@@ -198,11 +190,46 @@ window.TIMELINE = {
      }
     }
    ],
-   "vo": "Every big match also gets a pm-AMM market from PREDICT. Buy YES or NO, the price moves with each trade, and Envio indexes the flow. Polymarket's prices sit below, through Jupiter.",
-   "voT0": 47.57,
-   "voT1": 62.13,
-   "t0": 47.295,
-   "t1": 62.405
+   "vo": "Every big match also gets a pm-AMM market from PREDICT. Buy YES or NO, the price moves with each trade, and Envio indexes the flow.",
+   "voT0": 43.410000000000004,
+   "voT1": 54.45,
+   "t0": 43.135,
+   "t1": 54.725
+  },
+  {
+   "id": "world",
+   "title": "World markets",
+   "hot": [
+    "World"
+   ],
+   "subs": [
+    "Live prices from World's API",
+    "Every outcome of tonight's games",
+    "Polymarket through Jupiter too"
+   ],
+   "items": [
+    {
+     "clip": "world",
+     "frames": 496,
+     "f": 0,
+     "tr": "push"
+    }
+   ],
+   "logos": [
+    [
+     "polymarket.png",
+     "Polymarket"
+    ],
+    [
+     "jupiter.png",
+     "Jupiter"
+    ]
+   ],
+   "vo": "World's football markets sit beside ours: live prices from World's API on every outcome of tonight's games, and Polymarket's through Jupiter.",
+   "voT0": 55.0,
+   "voT1": 64.44,
+   "t0": 54.725,
+   "t1": 64.715
   },
   {
    "id": "take",
@@ -230,10 +257,10 @@ window.TIMELINE = {
      "Claude"
     ]
    ],
-   "voT0": 62.68,
-   "voT1": 70.04,
-   "t0": 62.405,
-   "t1": 70.315
+   "voT0": 64.99,
+   "voT1": 72.35,
+   "t0": 64.715,
+   "t1": 72.625
   },
   {
    "id": "chat",
@@ -254,11 +281,11 @@ window.TIMELINE = {
      "tr": "push"
     }
    ],
-   "vo": "Or just say it in the match chat. Tap Make it a market, Terrace AI turns the message into a rule, and once it's published your mates can back or fade it.",
-   "voT0": 70.59,
-   "voT1": 80.67,
-   "t0": 70.315,
-   "t1": 80.945
+   "vo": "Or say it in the match chat: tap Make it a market, Terrace AI writes the rule, and your mates back or fade it.",
+   "voT0": 72.89999999999999,
+   "voT1": 80.66,
+   "t0": 72.625,
+   "t1": 80.935
   },
   {
    "id": "thesis",
@@ -271,10 +298,10 @@ window.TIMELINE = {
    "full": "assets/kyle-rfp.png",
    "chip": "Solana RFP \u00b7 Game-day mode for prediction markets \u00b7 Kyle Samani (@KyleSamani)",
    "vo": "Kyle Samani asked for a game-day mode: one live view of every position a fan holds. Terrace is built around that.",
-   "voT0": 81.22,
-   "voT1": 89.46,
-   "t0": 80.945,
-   "t1": 89.735
+   "voT0": 81.21,
+   "voT1": 89.44999999999999,
+   "t0": 80.935,
+   "t1": 89.725
   },
   {
    "id": "gameday",
@@ -296,10 +323,10 @@ window.TIMELINE = {
     }
    ],
    "vo": "Game Day is that view: everything on the line tonight, what each bet pays, and what's still riding.",
-   "voT0": 90.01,
-   "voT1": 97.05000000000001,
-   "t0": 89.735,
-   "t1": 97.325
+   "voT0": 90.0,
+   "voT1": 97.04,
+   "t0": 89.725,
+   "t1": 97.315
   },
   {
    "id": "duel",
@@ -321,10 +348,10 @@ window.TIMELINE = {
     }
    ],
    "vo": "Settle an argument with a 1v1: pick a call, your side and a stake, then send the link. Equal stakes, and the winner takes both.",
-   "voT0": 97.60000000000001,
-   "voT1": 107.12,
-   "t0": 97.325,
-   "t1": 107.395
+   "voT0": 97.59,
+   "voT1": 107.11,
+   "t0": 97.315,
+   "t1": 107.385
   },
   {
    "id": "claude",
@@ -349,10 +376,10 @@ window.TIMELINE = {
    "frames": 807,
    "width": 1500,
    "chip": "Real run \u00b7 terrace-solana-mcp \u00b7 Solana devnet",
-   "voT0": 107.67000000000002,
-   "voT1": 118.87000000000002,
-   "t0": 107.395,
-   "t1": 119.145
+   "voT0": 107.66,
+   "voT1": 118.86,
+   "t0": 107.385,
+   "t1": 119.135
   },
   {
    "id": "parlay",
@@ -374,10 +401,10 @@ window.TIMELINE = {
     }
    ],
    "vo": "Or stack two to eight calls into a parlay: results, goals and fan takes. Every leg has to land, and the winners share the week's pot.",
-   "voT0": 119.42000000000002,
-   "voT1": 129.02,
-   "t0": 119.145,
-   "t1": 129.295
+   "voT0": 119.41,
+   "voT1": 129.01,
+   "t0": 119.135,
+   "t1": 129.285
   },
   {
    "id": "leagues",
@@ -399,10 +426,10 @@ window.TIMELINE = {
     }
    ],
    "vo": "Private leagues are fantasy football with your mates: invite by code, vote on each gameweek's matches, and picks stay sealed until it ends.",
-   "voT0": 129.57000000000002,
-   "voT1": 138.21000000000004,
-   "t0": 129.295,
-   "t1": 138.485
+   "voT0": 129.56,
+   "voT1": 138.2,
+   "t0": 129.285,
+   "t1": 138.475
   },
   {
    "id": "social",
@@ -430,10 +457,10 @@ window.TIMELINE = {
     }
    ],
    "vo": "The feed shows your mates' takes as AI pundits back or fade them, and your profile keeps your record and every open bet.",
-   "voT0": 138.76000000000002,
-   "voT1": 146.60000000000002,
-   "t0": 138.485,
-   "t1": 146.875
+   "voT0": 138.75,
+   "voT1": 146.59,
+   "t0": 138.475,
+   "t1": 146.865
   },
   {
    "id": "resolver",
@@ -475,10 +502,10 @@ window.TIMELINE = {
     }
    ],
    "vo": "Every market settles on the open-source Terrace Resolver. Reporters vote, including a Chainlink CRE workflow through its forwarder. Two agree, a dispute window opens, then it's final.",
-   "voT0": 147.15000000000003,
-   "voT1": 159.79000000000002,
-   "t0": 146.875,
-   "t1": 160.065
+   "voT0": 147.14,
+   "voT1": 159.77999999999997,
+   "t0": 146.865,
+   "t1": 160.055
   },
   {
    "id": "repo",
@@ -493,10 +520,10 @@ window.TIMELINE = {
    "width": 1280,
    "chip": "github.com/lopeselio/terrace-resolver \u00b7 MIT \u00b7 any API can report",
    "vo": "And it works with any API. A data provider signs its answer, anyone relays it, and it counts only when sources agree. No answer for a week? Every market refunds.",
-   "voT0": 160.34000000000003,
-   "voT1": 172.02000000000004,
-   "t0": 160.065,
-   "t1": 172.295
+   "voT0": 160.32999999999998,
+   "voT1": 172.01,
+   "t0": 160.055,
+   "t1": 172.285
   },
   {
    "id": "end",
@@ -515,10 +542,10 @@ window.TIMELINE = {
    "vo": "This is Terrace. Play at solana dot terrace dot social.",
    "end": true,
    "tail": 2.6,
-   "voT0": 172.57000000000002,
-   "voT1": 176.81000000000003,
-   "t0": 172.295,
-   "t1": 179.41
+   "voT0": 172.55999999999997,
+   "voT1": 176.79999999999998,
+   "t0": 172.285,
+   "t1": 179.4
   }
  ]
 };

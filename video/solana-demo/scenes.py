@@ -309,7 +309,28 @@ def flash(pg):
     pg.screenshot(path="live/flash-board.png")
 
 
-SCENES = {f.__name__: f for f in [desktop_repo, chat, desktop_home, desktop_resolver, home, markets, swipe_deck, pmamm, take, gameday, duel, parlay, leagues, social, profile, resolver, flash]}
+def world(pg):
+    """World's live football prices beside Terrace's own markets (local app with the World API key)."""
+    pg.goto("http://localhost:3200/markets"); wait(10)
+    for _ in range(3):  # the local app isn't signed in: dismiss the sign-up sheet before recording
+        x = pg.locator("text=Look around first")
+        if x.count() and x.first.is_visible():
+            x.first.click(); wait(1.5)
+        cl = pg.locator("button[aria-label='Close']")
+        if cl.count() and cl.first.is_visible():
+            cl.first.click(); wait(1.0)
+    wait(2)
+    if pg.locator("input[type='email']").count() or pg.get_by_text("We sent a").count():
+        raise SystemExit("sign-up sheet still open: not recording")
+    pg.add_style_tag(content="nextjs-portal{display:none!important}")
+    yield
+    wait(1.5)
+    scroll_to_text(pg, "World markets", 110, 2.4); wait(3.5)
+    scroll(pg, 260, 1.6); wait(3)
+    scroll(pg, 260, 1.6); wait(2.5)
+
+
+SCENES = {f.__name__: f for f in [world, desktop_repo, chat, desktop_home, desktop_resolver, home, markets, swipe_deck, pmamm, take, gameday, duel, parlay, leagues, social, profile, resolver, flash]}
 
 
 def run(name, ctx):
