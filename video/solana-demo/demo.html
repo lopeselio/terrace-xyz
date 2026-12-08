@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Terrace on Solana · Demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600;700;800&family=Barlow+Condensed:wght@600;700;800&family=JetBrains+Mono:wght@500&family=Tektur:wght@800&display=block" rel="stylesheet" />
+<style>
+  :root {
+    --canvas: #0a0a0a; --surface: #111; --raised: #1a1a1a; --line: #262626;
+    --green: #22c55e; --green-ink: #4ade80; --ink: #f9fafb; --ink2: #9ca3af; --ink3: #6b7280;
+    --sans: "Barlow", system-ui, sans-serif; --cond: "Barlow Condensed", "Arial Narrow", sans-serif; --mono: "JetBrains Mono", ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: #000; overflow: hidden; }
+  #frame { position: relative; width: 1920px; height: 1080px; overflow: hidden; background: var(--canvas); font-family: var(--sans); color: var(--ink); -webkit-font-smoothing: antialiased; }
+  #glow { position: absolute; inset: -20%; z-index: 0; }
+  #grid { position: absolute; inset: 0; z-index: 0; background-image: radial-gradient(rgba(255,255,255,0.05) 1px, transparent 1.2px); background-size: 28px 28px; }
+  .abs { position: absolute; left: 0; top: 0; }
+
+  #brand { position: absolute; left: 140px; top: 70px; z-index: 5; display: flex; align-items: center; gap: 12px; font-family: var(--cond); font-weight: 800; font-size: 28px; text-transform: uppercase; letter-spacing: 0.5px; }
+  #brand img { width: 38px; height: 38px; border-radius: 10px; }
+  #brand span.k { font-family: var(--mono); font-weight: 500; font-size: 13px; letter-spacing: 1.6px; color: var(--ink3); margin-left: 8px; }
+
+  .shot { position: absolute; left: 140px; top: 0; width: 780px; z-index: 5; visibility: hidden; }
+  .num { font-family: var(--mono); font-size: 16px; letter-spacing: 2px; color: var(--green-ink); text-transform: uppercase; margin-bottom: 18px; display: block; }
+  .title { font-family: var(--cond); font-weight: 800; font-size: 104px; line-height: 0.93; text-transform: uppercase; letter-spacing: -0.5px; }
+  .tl { display: block; }
+  .m { display: inline-block; overflow: hidden; vertical-align: top; padding: 0.05em 0.06em 0.1em; margin: -0.05em -0.06em -0.1em; }
+  .w { display: inline-block; transform-origin: 0 100%; }
+  .hot { color: var(--green); }
+  .subs { margin-top: 34px; display: grid; gap: 14px; }
+  .sub { display: flex; gap: 16px; align-items: baseline; font-weight: 600; font-size: 31px; line-height: 1.25; color: var(--ink2); }
+  .logos { display: flex; gap: 14px; margin-top: 18px; }
+  .logos span { display: flex; align-items: center; gap: 10px; height: 60px; padding: 0 20px; border-radius: 14px; background: #f4f4f2; }
+  .logos img { height: 30px; display: block; }
+  .logos span.dark { background: #161616; border: 1px solid #2a2a2a; } .logos span.dark b { color: var(--ink); }
+  .logos b { font-weight: 700; font-size: 22px; color: #0b1a2e; }
+  .sub i { flex: none; width: 10px; height: 10px; border-radius: 3px; background: var(--green); transform: translateY(-4px); }
+
+  #prog { position: absolute; left: 140px; top: 128px; width: 780px; height: 6px; z-index: 5; display: flex; gap: 6px; }
+  #prog div { position: relative; height: 4px; border-radius: 3px; background: #1f1f1f; overflow: hidden; }
+  #prog div b { position: absolute; inset: 0; background: var(--green); transform-origin: 0 50%; }
+  #vo { position: absolute; left: 160px; right: 160px; top: 968px; z-index: 9; display: flex; justify-content: center; pointer-events: none; }
+  #vo > span { max-width: 1500px; text-align: center; font-weight: 600; font-size: 34px; line-height: 1.3; color: #fff; background: rgba(0,0,0,0.78); border-radius: 12px; padding: 8px 20px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+  #vo .w { padding: 0 4px; border-radius: 7px; color: rgba(255,255,255,0.45); }
+  #vo .w.done { color: #fff; }
+  #vo .w.now { color: #0B0E0C; background: #2BD46B; }
+  #progLabel { display: none; position: absolute; left: 140px; top: 1004px; z-index: 5; font-family: var(--mono); font-size: 13px; letter-spacing: 1.6px; color: var(--ink3); text-transform: uppercase; }
+
+  /* phone */
+  #phone { position: absolute; left: 0; top: 0; width: 470px; height: 914px; z-index: 4; transform-origin: 0 0; }
+  #bezel { position: absolute; inset: 0; border-radius: 70px; background: #050505; border: 2px solid #2a2a2a; box-shadow: 0 0 0 9px #141414, 0 0 0 10px #2b2b2b, 0 60px 120px rgba(0,0,0,0.7); }
+  #screen { position: absolute; left: 14px; top: 14px; width: 442px; height: 886px; border-radius: 56px; overflow: hidden; background: #0a0a0a; }
+  #status { position: absolute; left: 0; top: 0; width: 442px; height: 54px; z-index: 3; display: flex; align-items: center; justify-content: space-between; padding: 8px 34px 0 46px; font-weight: 700; font-size: 17px; background: #0a0a0a; }
+  #island { position: absolute; left: 50%; top: 11px; width: 124px; height: 35px; margin-left: -62px; border-radius: 20px; background: #000; z-index: 4; }
+  #view { position: absolute; left: 0; top: 54px; width: 442px; height: 832px; overflow: hidden; z-index: 1; }
+  .scr { position: absolute; left: 0; top: 0; width: 442px; transform-origin: 0 0; visibility: hidden; will-change: transform; }
+  #scrim { position: absolute; inset: 0; background: #000; z-index: 2; pointer-events: none; }
+  #home { position: absolute; left: 50%; bottom: 9px; width: 140px; height: 5px; margin-left: -70px; border-radius: 3px; background: #f3f4f6; z-index: 5; }
+  .shade { position: absolute; left: 0; width: 442px; background: rgba(0,0,0,0.62); z-index: 3; }
+  #ring { position: absolute; left: 6px; width: 430px; border-radius: 16px; border: 2.5px solid var(--green); box-shadow: 0 0 0 6px rgba(34,197,94,0.15), 0 0 40px rgba(34,197,94,0.25); z-index: 3; }
+  #tap { position: absolute; width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 50%; background: rgba(255,255,255,0.9); box-shadow: 0 4px 14px rgba(0,0,0,0.5); z-index: 6; }
+  #ripple { position: absolute; border-radius: 50%; border: 3px solid rgba(255,255,255,0.85); z-index: 6; }
+
+  /* end card */
+  #end { position: absolute; inset: 0; z-index: 8; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; }
+  #end img.logo { width: 150px; height: 150px; border-radius: 36px; }
+  #end .tag { font-family: var(--cond); font-weight: 800; font-size: 150px; line-height: 0.9; text-transform: uppercase; }
+  #end .url { height: 72px; border-radius: 36px; border: 1.5px solid #1f5133; background: #0b1a10; color: var(--green-ink); display: flex; align-items: center; padding: 0 32px; font-weight: 700; font-size: 34px; }
+  #end .built { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 24px; color: var(--ink2); }
+  #end .built img { width: 32px; height: 32px; border-radius: 50%; background: #fff; }
+  #end .metro { display: flex; align-items: center; gap: 12px; padding: 10px 18px; border-radius: 12px; border: 1px solid rgba(167,139,250,0.4); }
+  #end .metro .l { font-family: var(--mono); font-size: 14px; letter-spacing: 1.6px; text-transform: uppercase; color: #fbfaf9; opacity: 0.8; }
+  #end .metro .w2 { font-family: "Tektur", var(--cond); font-weight: 800; font-size: 24px; letter-spacing: 2px; text-transform: uppercase; background: linear-gradient(90deg, #fbfaf9 0%, #8ab4ff 40%, #a78bfa 55%, #ff8ccf 72%, #ffd2a8 88%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  #end > * { will-change: transform, opacity; }
+
+  #hud { position: fixed; left: 10px; bottom: 10px; z-index: 99; font: 12px ui-monospace, monospace; color: #9ca3af; background: rgba(0,0,0,0.6); padding: 6px 10px; border-radius: 8px; }
+</style>
+</head>
+<body>
+<div id="frame">
+  <div id="glow"></div>
+  <div id="grid"></div>
+  <div id="brand"><img src="assets/terrace.png" alt="" /> Terrace <span class="k">Product demo · Solana devnet</span></div>
+  <div id="shots"></div>
+  <div id="prog"></div>
+  <div id="vo"><span></span></div>
+  <div id="progLabel"></div>
+
+  <div id="phone">
+    <div id="bezel"></div>
+    <div id="screen">
+      <div id="status"><span>9:41</span><span style="display:flex;gap:6px;align-items:center"><svg width="18" height="12" viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1" fill="#fff"/><rect x="5" y="5" width="3" height="7" rx="1" fill="#fff"/><rect x="10" y="2.5" width="3" height="9.5" rx="1" fill="#fff"/><rect x="15" y="0" width="3" height="12" rx="1" fill="#fff"/></svg><svg width="26" height="12" viewBox="0 0 26 12"><rect x="0.5" y="0.5" width="22" height="11" rx="3" fill="none" stroke="#fff" opacity="0.5"/><rect x="2" y="2" width="17" height="8" rx="2" fill="#fff"/><rect x="23.5" y="4" width="2" height="4" rx="1" fill="#fff" opacity="0.5"/></svg></span></div>
+      <div id="island"></div>
+      <div id="view"><div id="scrim"></div><div class="shade" id="shadeT"></div><div class="shade" id="shadeB"></div><div id="ring"></div></div>
+      <div id="home"></div>
+      <div id="tap"></div>
+      <div id="ripple"></div>
+    </div>
+  </div>
+
+  <div id="end">
+    <img class="logo" src="assets/terrace.png" alt="" />
+    <div class="tag">Back your <span style="color:var(--green)">take.</span></div>
+    <div class="url">solana.terrace.social</div>
+    <div class="built">Built on <img src="assets/solana.svg" alt="" style="background:none;border-radius:0" /> Solana · Settled by the Terrace Resolver + <img src="assets/chainlink.png" alt="" /> Chainlink CRE</div>
+    <div class="built" style="font-size:20px;color:var(--ink3)">pm-AMM by PREDICT · indexed by Envio · terrace-solana-mcp on npm</div>
+  </div>
+</div>
+<div id="hud"></div>
+
+<script src="timeline.js"></script>
+<script>
+const Q = new URLSearchParams(location.search);
+const RENDER = Q.has("render");
+const $ = (id) => document.getElementById(id);
+const TL = window.TIMELINE;
+const DUR = TL.dur;
+
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const mix = (a, b, p) => a + (b - a) * p;
+const io = (x) => (x = clamp(x), x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+const inn = (x) => Math.pow(clamp(x), 3);
+const PRESET = { snappy: [320, 30], base: [170, 26], heavy: [120, 24], slow: [40, 13] };
+function sp(t, t0, name = "base") {
+  const dt = t - t0;
+  if (dt <= 0) return 0;
+  const [k, d] = PRESET[name];
+  const w = Math.sqrt(k), z = d / (2 * w);
+  if (z >= 1) return 1 - (1 + w * dt) * Math.exp(-w * dt);
+  const wd = w * Math.sqrt(1 - z * z);
+  return 1 - Math.exp(-z * w * dt) * (Math.cos(wd * dt) + (z * w / wd) * Math.sin(wd * dt));
+}
+const set = (el, css) => { for (const k in css) el.style[k] = css[k]; };
+
+/* script.json, timed by build.py to the voice-over: item, tap and focus times are fractions of the shot */
+const SHOTS = TL.shots.filter((s) => !s.end);
+const ENDSHOT = TL.shots.find((s) => s.end);
+const END = ENDSHOT ? ENDSHOT.t0 : DUR;
+const at = (sh, f) => sh.t0 + f * (sh.t1 - sh.t0);
+const ITEMS = TL.shots.flatMap((sh) => sh.items.map((it) => ({
+  ...it, t: at(sh, it.f), shot: sh,
+  taps: (it.taps || []).map(([x, y, f]) => [x, y, at(sh, f)]),
+  focus: it.focus && { ...it.focus, at: at(sh, it.focus.at), until: at(sh, it.focus.until) },
+})));
+ITEMS.forEach((it, i) => (it.tEnd = ITEMS[i + 1] ? ITEMS[i + 1].t : DUR));
+
+const view = $("view");
+const IMG = {};
+for (const s of new Set(ITEMS.map((i) => i.s))) {
+  const im = document.createElement("img");
+  im.className = "scr"; im.src = `screens/${s}.png`; im.alt = "";
+  view.appendChild(im); IMG[s] = im;
+}
+
+const shotEls = SHOTS.map((sh, n) => {
+  const box = document.createElement("div"); box.className = "shot";
+  const num = document.createElement("span"); num.className = "num"; num.textContent = `${String(n + 1).padStart(2, "0")} / ${SHOTS.length}`;
+  box.appendChild(num);
+  const title = document.createElement("div"); title.className = "title";
+  const words = [];
+  sh.title.split("\n").forEach((line) => {
+    const tl = document.createElement("span"); tl.className = "tl";
+    line.split(" ").forEach((w, i) => {
+      if (i) tl.appendChild(document.createTextNode(" "));
+      const m = document.createElement("span"); m.className = "m";
+      const e = document.createElement("span"); e.className = "w" + (sh.hot.some((h) => w.toLowerCase().startsWith(h.toLowerCase())) ? " hot" : "");
+      e.textContent = w; m.appendChild(e); tl.appendChild(m); words.push(e);
+    });
+    title.appendChild(tl);
+  });
+  box.appendChild(title);
+  const subs = document.createElement("div"); subs.className = "subs";
+  const subEls = sh.subs.map((s) => { const d = document.createElement("div"); d.className = "sub"; d.innerHTML = `<i></i><span>${s}</span>`; subs.appendChild(d); return d; });
+  if (sh.logos) {
+    const d = document.createElement("div"); d.className = "logos";
+    d.innerHTML = sh.logos.map(([src, label]) => `<span${src === "envio.png" ? ' class="dark"' : ""}><img src="assets/${src}" alt="" />${label ? `<b>${label}</b>` : ""}</span>`).join("");
+    subs.appendChild(d); subEls.push(d);
+  }
+  box.appendChild(subs);
+  $("shots").appendChild(box);
+  return { box, num, words, subEls };
+});
+
+// karaoke: each line's words get times from a reading-pace model, stretched over that shot's actual voice clip
+const PAUSE = { ",": 0.12, ":": 0.15, ".": 0.22, "?": 0.22, "!": 0.22 };
+const VO = TL.shots.flatMap((sh) => {
+  const parts = [];
+  for (const sent of sh.vo.split(/(?<=[.?!])\s+/)) {
+    if (sent.split(" ").length <= 14) { parts.push(sent); continue; }
+    let cur = "";
+    for (const piece of sent.split(/(?<=[,:])\s+/)) {
+      if (cur && (cur + " " + piece).split(" ").length > 14) { parts.push(cur); cur = piece; } else cur = cur ? cur + " " + piece : piece;
+    }
+    if (cur) parts.push(cur);
+  }
+  const weigh = (w) => 0.17 + 0.042 * Math.max(1, w.replace(/[^A-Za-z0-9]/g, "").length);
+  const lines = parts.map((p) => p.split(" ").map((w) => ({ w, d: weigh(w), gap: PAUSE[w.slice(-1)] || 0 })));
+  const a = sh.voT0, b = sh.voT1 - 0.15;
+  const total = lines.flat().reduce((n, x) => n + x.d + x.gap, 0);
+  const k = (b - a) / total;
+  let t = a;
+  return lines.map((ws, i) => {
+    const c = { text: parts[i], t0: t, words: [] };
+    for (const x of ws) { c.words.push({ w: x.w, t0: t, t1: t + x.d * k }); t += (x.d + x.gap) * k; }
+    c.t1 = t + 0.25;
+    return c;
+  });
+});
+const prog = $("prog");
+const progBars = SHOTS.map((sh) => { const d = document.createElement("div"); d.style.flex = String(sh.t1 - sh.t0); const b = document.createElement("b"); d.appendChild(b); prog.appendChild(d); return b; });
+function layoutShots() { for (const e of shotEls) e.box.style.top = 500 - e.box.offsetHeight / 2 + "px"; }
+
+const PHONE = { cx: 1390, cy: 500, s: 0.96 };
+const SW = 442, VH = 832;
+const heightOf = (s) => { const im = IMG[s]; return SW * (im.naturalHeight / im.naturalWidth || 2); };
+
+// a long screen scrolls slowly from top to bottom while it is up
+function screenPose(it, t) {
+  const H = heightOf(it.s);
+  let ty = 0;
+  if (it.pan && H > VH) ty = -(H - VH) * io((t - it.t - 0.8) / Math.max(1, it.tEnd - it.t - 1.6));
+  return { s: 1, tx: 0, ty };
+}
+function spot(it, t) {
+  const f = it.focus;
+  if (!f) return 0;
+  return sp(t, f.at, "base") * (1 - io((t - f.until) / 0.4));
+}
+
+window.seek = async (t) => {
+  t = clamp(t, 0, DUR);
+  const gx = 50 + 8 * Math.sin(t * 0.13), gy = 45 + 6 * Math.cos(t * 0.11);
+  $("glow").style.background = `radial-gradient(ellipse 40% 45% at ${70 + gx * 0.1}% ${gy}%, rgba(34,197,94,0.09), transparent 70%), radial-gradient(ellipse 30% 35% at ${20 + gx * 0.1}% ${100 - gy}%, rgba(153,69,255,0.06), transparent 70%)`;
+
+  SHOTS.forEach((sh, n) => {
+    const e = shotEls[n];
+    const vis = t > sh.t0 - 0.05 && t < sh.t1 + 0.6;
+    e.box.style.visibility = vis ? "visible" : "hidden";
+    if (!vis) return;
+    const tin = sh.t0 + (n === 0 ? 0.3 : 0.15), tout = Math.min(sh.t1, END + 0.3) - 0.4;
+    const nk = sp(t, tin, "snappy"), no = inn((t - tout) / 0.3);
+    set(e.num, { opacity: nk * (1 - no), transform: `translateY(${(1 - nk) * 10 - no * 10}px)` });
+    e.words.forEach((w, i) => {
+      const pin = sp(t, tin + 0.08 + i * 0.055, "heavy"), pout = inn((t - tout - i * 0.025) / 0.3);
+      const y = t < tout ? (1 - pin) * 105 : -105 * pout;
+      w.style.transform = `translateY(${y}%) rotate(${t < tout ? (1 - pin) * 4 : -3 * pout}deg)`;
+    });
+    e.subEls.forEach((s, i) => {
+      const k = sp(t, tin + 0.45 + i * 0.35, "base"), o = inn((t - tout - 0.05 - i * 0.03) / 0.3);
+      set(s, { opacity: k * (1 - o), transform: `translateY(${(1 - k) * 16 - o * 12}px)` });
+    });
+  });
+
+  const v = VO.find((c) => t >= c.t0 && t < c.t1);
+  const voSpan = $("vo").firstElementChild;
+  if (v) {
+    if (voSpan.dataset.text !== v.text) {
+      voSpan.dataset.text = v.text;
+      voSpan.innerHTML = "";
+      v.spans = v.words.map((w) => { const s = document.createElement("span"); s.className = "w"; s.textContent = w.w; voSpan.append(s, " "); return s; });
+    }
+    v.words.forEach((w, i) => {
+      const until = i + 1 < v.words.length ? v.words[i + 1].t0 : w.t1 + 0.2;
+      v.spans[i].className = "w" + (t >= until ? " done" : t >= w.t0 ? " now" : "");
+    });
+    const k = Math.min(io((t - v.t0) / 0.15), io((v.t1 - t) / 0.15));
+    set($("vo"), { opacity: k, visibility: "visible" });
+  } else $("vo").style.visibility = "hidden";
+
+  SHOTS.forEach((sh, n) => { progBars[n].style.transform = `scaleX(${clamp((t - sh.t0) / (sh.t1 - sh.t0))})`; });
+  const endK = sp(t, END, "base");
+  ["prog", "brand"].forEach((id) => ($(id).style.opacity = 1 - endK));
+
+  const pin = sp(t, 0.5, "heavy");
+  const pout = io((t - END) / 0.6);
+  const ps = PHONE.s * (1 + 0.004 * Math.sin(t * 0.8));
+  set($("phone"), { transform: `translate(${PHONE.cx - 235 * ps + pout * 140}px, ${PHONE.cy - 480 * ps + (1 - pin) * 120 + 2 * Math.sin(t * 0.6)}px) scale(${ps})`, opacity: pin * (1 - pout) });
+
+  let ci = -1;
+  for (let i = 0; i < ITEMS.length; i++) if (t >= ITEMS[i].t) ci = i;
+  for (const s in IMG) IMG[s].style.visibility = "hidden";
+  let scrim = 0;
+  if (ci >= 0) {
+    const it = ITEMS[ci], prev = ITEMS[ci - 1];
+    const p = it.tr === "fade" ? io((t - it.t) / 0.35) : sp(t, it.t, it.tr === "sheet" ? "base" : "snappy");
+    const pose = screenPose(it, t);
+    const el = IMG[it.s];
+    el.style.visibility = "visible"; el.style.zIndex = 2;
+    let base = "", op = 1;
+    if (it.tr === "push") base = `translateX(${(1 - p) * SW}px)`;
+    if (it.tr === "sheet") base = `translateY(${(1 - p) * VH}px)`;
+    if (it.tr === "rise") { base = `translateY(${(1 - p) * 40}px)`; op = p; }
+    if (it.tr === "fade") op = p;
+    el.style.transform = `${base} translate(${pose.tx}px, ${pose.ty}px) scale(${pose.s})`;
+    el.style.opacity = op;
+    if (prev && p < 0.999 && prev.s !== it.s) {
+      const pe = IMG[prev.s], pp = screenPose(prev, it.t);
+      pe.style.visibility = "visible"; pe.style.zIndex = 1; pe.style.opacity = 1;
+      const shift = it.tr === "push" ? `translateX(${-p * SW * 0.3}px)` : "";
+      pe.style.transform = `${shift} translate(${pp.tx}px, ${pp.ty}px) scale(${pp.s * (it.tr === "push" ? 1 - 0.04 * p : 1)})`;
+      if (it.tr === "push") scrim = 0.45 * p;
+    }
+  }
+  $("scrim").style.opacity = scrim; $("scrim").style.zIndex = 1;
+  let sk = 0, y0 = 0, y1 = 0;
+  if (ci >= 0 && ITEMS[ci].focus) {
+    const it = ITEMS[ci], H = heightOf(it.s), ty = screenPose(it, t).ty;
+    sk = spot(it, t); y0 = clamp(it.focus.y0 * H + ty - 8, 0, VH); y1 = clamp(it.focus.y1 * H + ty + 8, 0, VH);
+  }
+  set($("shadeT"), { top: "0px", height: y0 + "px", opacity: sk });
+  set($("shadeB"), { top: y1 + "px", height: Math.max(0, VH - y1) + "px", opacity: sk });
+  set($("ring"), { top: y0 + "px", height: y1 - y0 + "px", opacity: sk, transform: `scale(${0.97 + 0.03 * sk})` });
+  $("home").style.opacity = 1;
+
+  const tap = $("tap"), rip = $("ripple");
+  let tapOn = false;
+  for (const it of ITEMS) for (const [x, y, ta] of it.taps) {
+    if (t < ta - 0.8 || t > ta + 0.55) continue;
+    const H = heightOf(it.s), pose = screenPose(it, ta);
+    const px = x * SW * pose.s + pose.tx, py = 54 + y * H * pose.s + pose.ty;
+    const a = io((t - (ta - 0.8)) / 0.6), gone = io((t - ta - 0.2) / 0.3);
+    const press = t > ta - 0.06 && t < ta + 0.12 ? 0.8 : 1;
+    set(tap, { left: mix(px + 90, px, a) + "px", top: mix(py + 140, py, a) + "px", opacity: a * (1 - gone), transform: `scale(${press})` });
+    const r = clamp((t - ta) / 0.45);
+    set(rip, { left: px - 12 - 50 * r + "px", top: py - 12 - 50 * r + "px", width: 24 + 100 * r + "px", height: 24 + 100 * r + "px", opacity: t >= ta ? 1 - r : 0 });
+    tapOn = true;
+  }
+  if (!tapOn) { tap.style.opacity = 0; rip.style.opacity = 0; }
+
+  [...$("end").children].forEach((el, i) => {
+    const k = sp(t, END + 0.35 + i * 0.3, i === 1 ? "heavy" : "base");
+    set(el, { opacity: k, transform: `translateY(${(1 - k) * 30}px) scale(${i === 0 ? 0.85 + 0.15 * k + 0.01 * Math.sin(t * 2) : 1})` });
+  });
+
+  if (!RENDER) $("hud").textContent = `t=${t.toFixed(2)}s / ${DUR.toFixed(1)}  [space] play  [←/→] ±1f  [shift] ±1s  [r] replay`;
+};
+
+(async () => {
+  await document.fonts.ready;
+  await Promise.all([...document.images].map((i) => (i.complete ? 0 : new Promise((r) => (i.onload = i.onerror = r)))));
+  layoutShots();
+  if (RENDER) $("hud").remove();
+  const t0 = parseFloat(Q.get("t") || "0");
+  await window.seek(t0);
+  window.ready = true;
+  if (RENDER) return;
+  let t = t0, playing = !Q.has("t"), last = performance.now();
+  const audio = Q.has("audio") ? new Audio("out/vo.wav") : null;
+  if (audio) { audio.currentTime = t0; audio.play().catch(() => {}); }
+  const loop = (now) => { if (playing) { t = audio ? audio.currentTime : t + (now - last) / 1000; if (t > DUR) t = 0; window.seek(t); } last = now; requestAnimationFrame(loop); };
+  requestAnimationFrame(loop);
+  addEventListener("keydown", (e) => {
+    if (e.code === "Space") { playing = !playing; audio && (playing ? audio.play() : audio.pause()); }
+    if (e.key === "r") { t = 0; if (audio) audio.currentTime = 0; }
+    if (e.key === "ArrowRight") { t += e.shiftKey ? 1 : 1 / 60; window.seek(t); }
+    if (e.key === "ArrowLeft") { t -= e.shiftKey ? 1 : 1 / 60; window.seek(t); }
+  });
+  const frame = $("frame");
+  const fit = () => { const k = Math.min(innerWidth / 1920, innerHeight / 1080); frame.style.transform = `scale(${k})`; frame.style.transformOrigin = "0 0"; };
+  fit(); addEventListener("resize", fit);
+})();
+</script>
+</body>
+</html>
