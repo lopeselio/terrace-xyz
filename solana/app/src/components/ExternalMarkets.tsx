@@ -1,10 +1,11 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
-import { useSignTransaction, useWallets } from "@privy-io/react-auth/solana";
+import { useEffect, useState } from "react";
+import { useMainnetSigner } from "@/lib/mainnetSigner";
 import { useAccount } from "@/lib/account";
 import type { FanMarket } from "@/lib/jupiter";
 import type { MatchResponse } from "@/app/api/jupiter/match/route";
 import { Icon } from "./Icon";
+import { WorldMatchPanel } from "./WorldTrade";
 import { Badge, SectionHead, Sheet, SheetHead } from "./ui";
 
 /*
@@ -12,41 +13,19 @@ import { Badge, SectionHead, Sheet, SheetHead } from "./ui";
  *   - Polymarket (Kalshi legacy) via Jupiter's Prediction API: backed with real USDC on Solana
  *     mainnet, signed by the fan's Privy wallet. Terrace's own markets are free test dollars on
  *     devnet; every screen here says which is which.
- *   - World (world.xyz): read from mainnet, priced by the last trade, linked out.
+ *   - World (world.xyz): live prices, chart, live score, back/sell with USDC via World's Order API (WorldTrade.tsx).
  */
 
 export type ExternalFixture = { home: { name: string }; away: { name: string }; kickoff: number };
 
 const cents = (p: number | null) => (p == null ? "–" : `${Math.round(p * 100)}¢`);
 const usd = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits: n < 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
-const silent = { uiOptions: { showWalletUIs: false } } as const;
-const b64ToBytes = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
-const bytesToB64 = (b: Uint8Array) => {
-  let s = "";
-  for (const x of b) s += String.fromCharCode(x);
-  return btoa(s);
-};
 
 async function post<T>(url: string, body: unknown): Promise<T> {
   const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error((j as { error?: string }).error || `HTTP ${r.status}`);
   return j as T;
-}
-
-/** The Privy embedded wallet, signing on mainnet (Terrace's own moves sign on devnet). */
-function useMainnetSigner() {
-  const { wallets } = useWallets();
-  const { signTransaction } = useSignTransaction();
-  const wallet = wallets.find((w) => (w as { standardWallet?: { name?: string } }).standardWallet?.name === "Privy") ?? wallets[0] ?? null;
-  return useCallback(
-    async (txB64: string) => {
-      if (!wallet) throw new Error("Sign in first.");
-      const { signedTransaction } = await signTransaction({ transaction: b64ToBytes(txB64), wallet, chain: "solana:mainnet", options: silent });
-      return bytesToB64(signedTransaction);
-    },
-    [wallet, signTransaction],
-  );
 }
 
 export function ExternalMarkets({ fixture, showWorld = true }: { fixture: ExternalFixture; showWorld?: boolean }) {
@@ -105,22 +84,10 @@ export function ExternalMarkets({ fixture, showWorld = true }: { fixture: Extern
 
       {showWorld && data.world.length > 0 && (
         <div className="sec">
-          <SectionHead title="On World" more="world.xyz" href="https://world.xyz/markets/sports" />
-          <div className="umeta" style={{ margin: "-4px 0 8px" }}>World&apos;s markets on these clubs, read from Solana. Prices are the last trade; trade them on world.xyz.</div>
-          <div className="world-list">
-            {data.world.map((m) => (
-              <a key={m.id} href={m.url} target="_blank" rel="noreferrer" className="card world-card">
-                <div className="row" style={{ gap: 8 }}>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    {m.league && <div className="eyebrow">{m.league}</div>}
-                    <div className="uname">{m.title}</div>
-                  </div>
-                  <span className="umeta">Yes <b>{cents(m.yesPrice)}</b></span>
-                  <Icon name="arrowUpRight" size={14} />
-                </div>
-              </a>
-            ))}
-          </div>
+          <SectionHead title="On World" more="world.xyz" href={data.world[0].url || "https://world.xyz"}>
+            <Badge tone="amber" icon="dollar">Real money</Badge>
+          </SectionHead>
+          <WorldMatchPanel markets={data.world} matchLabel={`${fixture.home.name} v ${fixture.away.name}`} />
         </div>
       )}
 
