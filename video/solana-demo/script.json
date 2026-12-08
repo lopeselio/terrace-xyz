@@ -119,19 +119,17 @@
    "Flash"
   ],
   "subs": [
-   "In-play calls during a live match",
-   "Each one closes before the whistle",
-   "Settled from live match data"
+   "Call it from the live match chat",
+   "Rule written from live match data",
+   "Closes before the whistle"
   ],
   "items": [
    {
-    "clip": "gameday",
-    "frames": 262,
-    "f": 0,
-    "tr": "push"
+    "clip": "flash",
+    "frames": 847
    }
   ],
-  "vo": "When a match goes live, Flash markets open: quick in-play calls that close before the whistle, settled from live match data."
+  "vo": "When a match goes live, Flash opens. I call Ronaldo to score before half-time, Terrace AI writes the rule from live data, and it closes before the whistle."
  },
  {
   "id": "pmamm",
@@ -444,6 +442,6 @@
   ],
   "vo": "This is Terrace. Play at solana dot terrace dot social.",
   "end": true,
-  "tail": 3.5
+  "tail": 2.6
  }
 ]

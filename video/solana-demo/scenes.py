@@ -278,10 +278,34 @@ def resolver(pg):
 
 
 def flash(pg):
-    pg.goto(URL + "/flash"); wait(6)
+    """In-play: call the next moment in the live match chat, publish it, and it opens in Flash with a countdown."""
+    pg.goto(URL + "/flash"); wait(8)
     yield
     wait(1.5)
-    scroll(pg, 300, 1.4); wait(2)
+    href = pg.evaluate("""() => { const a=[...document.querySelectorAll("a[href^='/m/']")][0]; return a ? a.getAttribute('href') : null }""")
+    if href:
+        pg.goto(URL + href); pg.locator("button:has-text('Chat')").first.wait_for(timeout=30000); wait(1.5)
+    else:
+        tap(pg, pg.locator("a:has-text('Call the next moment')"), 3)
+    tap(pg, pg.locator("button:has-text('Chat')").first, 1.2)
+    box = pg.locator("input[placeholder^='Your take']")
+    tap(pg, box, 0.3)
+    pg.keyboard.type("Ronaldo scores before half-time", delay=45)
+    pg.keyboard.press("Enter")
+    mk = pg.locator("button:has-text('Make it a market')").last
+    mk.wait_for(timeout=60000)
+    wait(0.8)
+    tap(pg, mk, 0.3)
+    pub = pg.locator("button:has-text('Publish market')")
+    pub.wait_for(timeout=60000)
+    wait(2.5)
+    tap(pg, pub, 0.2)
+    pg.locator("text=Putting it on the board").wait_for(state="detached", timeout=60000)
+    wait(2.5)
+    pg.screenshot(path="live/flash-end.png")
+    tap(pg, pg.locator("button[aria-label='Back'], a[aria-label='Back']").first, 0.5)
+    pg.goto(URL + "/flash"); pg.locator("text=Flash markets").first.wait_for(timeout=30000); wait(5)
+    pg.screenshot(path="live/flash-board.png")
 
 
 SCENES = {f.__name__: f for f in [desktop_repo, chat, desktop_home, desktop_resolver, home, markets, swipe_deck, pmamm, take, gameday, duel, parlay, leagues, social, profile, resolver, flash]}
