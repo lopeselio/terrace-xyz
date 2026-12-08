@@ -88,9 +88,30 @@ def all_parts(parts=4):
     print(OUT / "Terrace-Solana-Demo.mp4")
 
 
+def page_frames(page, out):
+    """Render a seek(t) page (e.g. duel.html) to clips/<out>/%05d.jpg at 30 fps."""
+    d = ROOT / "clips" / out
+    d.mkdir(parents=True, exist_ok=True)
+    for f in d.glob("*.jpg"): f.unlink()
+    httpd, port = serve()
+    with sync_playwright() as p:
+        b = p.chromium.launch()
+        pg = b.new_page(viewport={"width": W, "height": H})
+        pg.goto(f"http://127.0.0.1:{port}/{page}?render=1")
+        pg.wait_for_function("window.ready === true", timeout=60_000)
+        dur = pg.evaluate("window.DUR()")
+        for n in range(int(dur * FPS)):
+            pg.evaluate(f"window.seek({n / FPS})")
+            (d / f"{n + 1:05d}.jpg").write_bytes(pg.screenshot(type="jpeg", quality=88))
+        b.close()
+    httpd.shutdown()
+    print(f"{out}: {int(dur * FPS)} frames ({dur:.1f} s)")
+
+
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
     m = sys.argv[1]
     if m == "probe": probe([float(x) for x in sys.argv[2:]])
     elif m == "part": stream(int(sys.argv[2]), int(sys.argv[3]), OUT / sys.argv[4])
     elif m == "all": all_parts()
+    elif m == "frames": page_frames(sys.argv[2], sys.argv[3])

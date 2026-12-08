@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Claude v Claude · replay</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Barlow+Condensed:wght@800&display=block" rel="stylesheet" />
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: #000; overflow: hidden; }
+  #frame { position: relative; width: 1920px; height: 1080px; background: #0a0a0a; font-family: "JetBrains Mono", monospace; color: #e8e6e3; overflow: hidden; }
+  #frame::before { content: ""; position: absolute; inset: 0; background: radial-gradient(ellipse 50% 40% at 50% 0%, rgba(217,119,87,0.10), transparent 70%); }
+  .pane { position: absolute; top: 120px; width: 880px; height: 800px; border-radius: 16px; background: #141413; border: 1px solid #2c2b29; box-shadow: 0 30px 90px rgba(0,0,0,.6); overflow: hidden; }
+  #mine { left: 60px; } #mate { left: 980px; }
+  .bar { height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 16px; background: #1c1b1a; border-bottom: 1px solid #2c2b29; font-size: 15px; color: #a8a29e; }
+  .bar i { width: 12px; height: 12px; border-radius: 50%; background: #3a3836; display: inline-block; }
+  .bar b { margin-left: 10px; color: #e8e6e3; font-weight: 600; }
+  .bar .who { margin-left: auto; color: #d97757; font-weight: 700; }
+  .body { position: absolute; top: 44px; left: 0; right: 0; bottom: 0; overflow: hidden; padding: 18px 22px; font-size: 17px; line-height: 1.5; }
+  .scroll { position: absolute; left: 22px; right: 22px; top: 18px; }
+  .sh { color: #e8e6e3; margin-bottom: 6px; } .sh::before { content: "$ "; color: #4ade80; }
+  .ok { color: #a8a29e; margin-bottom: 14px; } .ok b { color: #4ade80; }
+  .welcome { border: 1px solid #d97757; border-radius: 8px; padding: 10px 14px; margin-bottom: 16px; color: #a8a29e; font-size: 15px; }
+  .welcome b { color: #d97757; }
+  .ev { margin-bottom: 12px; white-space: pre-wrap; word-break: break-word; }
+  .prompt { color: #e8e6e3; background: #22211f; border-left: 3px solid #78716c; padding: 6px 10px; border-radius: 4px; }
+  .prompt::before { content: "> "; color: #a8a29e; }
+  .tool::before { content: "⏺ "; color: #4ade80; }
+  .tool { color: #e8e6e3; font-weight: 600; }
+  .tool span { color: #a8a29e; font-weight: 400; }
+  .result { color: #a8a29e; padding-left: 26px; position: relative; }
+  .result::before { content: "⎿"; position: absolute; left: 6px; color: #78716c; }
+  .say::before { content: "⏺ "; color: #e8e6e3; }
+  .say b { color: #fff; }
+  .say a, .result a { color: #60a5fa; }
+  .spin { color: #d97757; }
+  #title { position: absolute; left: 60px; top: 38px; font-family: "Barlow Condensed", sans-serif; font-weight: 800; font-size: 54px; text-transform: uppercase; letter-spacing: 0.5px; }
+  #title em { color: #d97757; font-style: normal; }
+  #sub { position: absolute; right: 60px; top: 56px; font-size: 16px; color: #a8a29e; }
+  #sub b { color: #4ade80; }
+  .hl { animation: none; }
+</style>
+</head>
+<body>
+<div id="frame">
+  <div id="title">My <em>Claude</em> vs my mate's <em>Claude</em></div>
+  <div id="sub">npx -y terrace-solana-mcp · <b>Solana devnet</b> · real run, sped up</div>
+  <div class="pane" id="mine"><div class="bar"><i></i><i></i><i></i><b>claude</b><span class="who">My Claude</span></div><div class="body"><div class="scroll"></div></div></div>
+  <div class="pane" id="mate"><div class="bar"><i></i><i></i><i></i><b>claude</b><span class="who">My mate's Claude</span></div><div class="body"><div class="scroll"></div></div></div>
+</div>
+<script>
+const Q = new URLSearchParams(location.search);
+const SPEED = 1.5, MATE_AT = 8.6 + 2.2, TYPE = 55, SETUP = 2.2; // each pane first spends SETUP s installing the MCP server // the mate starts once the link exists; prompts type at 55 chars/s
+let D = null;
+const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+const md = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\[([^\]]+)\]\((https?:[^)]+)\)/g, '<a>$1</a>').replace(/^> /gm, "  ").replace(/(https:\/\/solana\.terrace\.social\/c\/\d+)/g, "<a>$1</a>");
+const SPIN = "✻✳✶✢·";
+
+function paneAt(id, evs, t, start) {
+  const el = document.querySelector(`#${id} .scroll`);
+  // the shell: install the MCP server, then start Claude Code
+  const CMD = "claude mcp add terrace-solana -- npx -y terrace-solana-mcp";
+  const sh = t - start + SETUP;
+  const typed = Math.max(0, Math.min(CMD.length, Math.floor(sh * 40)));
+  let html = `<div class="sh">${esc(CMD.slice(0, typed))}${typed < CMD.length ? "▌" : ""}</div>`;
+  if (typed >= CMD.length) html += '<div class="ok"><b>✔</b> Added stdio MCP server terrace-solana with command: npx -y terrace-solana-mcp</div>';
+  if (sh > CMD.length / 40 + 0.5) html += `<div class="sh">${"claude".slice(0, Math.floor((sh - CMD.length / 40 - 0.5) * 20))}</div>`;
+  const local = (t - start) * SPEED;
+  if (local < 0) { el.innerHTML = html; el.style.transform = "none"; return; }
+  html += '<div class="welcome"><b>✻</b> Claude Code · MCP: <b>terrace-solana</b> connected</div>';
+  // each prompt types out; later events appear at their (sped-up) times
+  let busy = false;
+  evs.forEach((e, i) => {
+    if (local < e.t) return;
+    if (e.k === "prompt") {
+      const n = Math.min(e.text.length, Math.floor((local - e.t) * TYPE * SPEED));
+      html += `<div class="ev prompt">${esc(e.text.slice(0, n))}${n < e.text.length ? "▌" : ""}</div>`;
+    } else if (e.k === "tool") {
+      const m = e.text.match(/^(.*?\(MCP\))(.*)$/);
+      html += `<div class="ev tool">${esc(m ? m[1] : e.text)}<span>${esc(m ? m[2] : "")}</span></div>`;
+    } else if (e.k === "result") html += `<div class="ev result">${md(e.text)}</div>`;
+    else if (e.k === "say") {
+      const lines = e.text.split("\n").filter((l) => l.trim()).slice(0, 9).join("\n");
+      const n = Math.min(lines.length, Math.floor((local - e.t) * 220));
+      html += `<div class="ev say">${md(lines.slice(0, n))}</div>`;
+    }
+    const next = evs[i + 1];
+    busy = !!next && local < next.t && e.k !== "say";
+  });
+  if (busy) html += `<div class="ev spin">${SPIN[Math.floor(t * 8) % SPIN.length]} Working…</div>`;
+  el.innerHTML = html;
+  const over = el.offsetHeight - 740;
+  el.style.transform = over > 0 ? `translateY(${-over}px)` : "none";
+}
+
+window.seek = (t) => { paneAt("mine", D.mine, t, 0.4 + SETUP); paneAt("mate", D.mate, t, MATE_AT); };
+window.DUR = () => Math.max(D.mine.at(-1).t / SPEED + 0.4 + SETUP, D.mate.at(-1).t / SPEED + MATE_AT) + 3.5;
+(async () => {
+  D = await (await fetch("duel.json")).json();
+  await document.fonts.ready;
+  window.seek(parseFloat(Q.get("t") || "0"));
+  window.ready = true;
+  if (Q.has("render")) return;
+  let t0 = performance.now();
+  const loop = (now) => { window.seek(((now - t0) / 1000) % window.DUR()); requestAnimationFrame(loop); };
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

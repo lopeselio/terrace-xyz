@@ -2,3 +2,7 @@
 vo/
 out/
 .venv
+.profile/
+live/
+clips/
+live-login.log

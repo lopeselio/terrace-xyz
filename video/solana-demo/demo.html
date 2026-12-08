@@ -34,7 +34,7 @@
   .sub { display: flex; gap: 16px; align-items: baseline; font-weight: 600; font-size: 31px; line-height: 1.25; color: var(--ink2); }
   .logos { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 18px; }
   .logos img { border-radius: 6px; }
-  #stack { display: grid; grid-template-columns: repeat(7, auto); gap: 12px; justify-content: center; margin-top: 8px; }
+  #stack { display: grid; grid-template-columns: repeat(5, auto); gap: 12px; justify-content: center; margin-top: 8px; }
   #stack span { display: flex; align-items: center; gap: 9px; height: 50px; padding: 0 16px; border-radius: 12px; background: #f4f4f2; font-weight: 700; font-size: 19px; color: #0b1a2e; }
   #stack span img { height: 24px; border-radius: 5px; }
   #stack span.dark { background: #161616; border: 1px solid #2a2a2a; color: var(--ink); }
@@ -119,7 +119,7 @@
     <div id="stackLabel">Built with</div>
     <div id="stack">
       <span><img src="assets/solana.svg" alt="" />Solana</span><span><img src="assets/chainlink.png" alt="" />Chainlink CRE</span><span><img src="assets/predict.png" alt="" />PREDICT pm-AMM</span><span class="dark"><img src="assets/envio.png" alt="" /></span><span class="dark"><img src="assets/privy.png" alt="" />Privy</span><span><img src="assets/jupiter.png" alt="" />Jupiter</span><span><img src="assets/polymarket.png" alt="" />Polymarket</span>
-      <span><img src="assets/helius.png" alt="" />Helius</span><span><img src="assets/claude.svg" alt="" />Claude · MCP</span><span><img src="assets/vercel.svg" alt="" />Vercel</span><span><img src="assets/microsoftazure.svg" alt="" />Azure</span><span><img src="assets/nextdotjs.svg" alt="" />Next.js</span><span><img src="assets/rust.svg" alt="" />Rust · Anchor</span><span><img src="assets/npm.svg" alt="" />npm</span>
+      <span><img src="assets/helius.png" alt="" />Helius</span><span><img src="assets/claude.svg" alt="" />Claude · MCP</span>
     </div>
   </div>
 </div>
@@ -255,7 +255,7 @@ window.seek = async (t) => {
 
   SHOTS.forEach((sh, n) => {
     const e = shotEls[n];
-    const vis = !sh.full && t > sh.t0 - 0.05 && t < sh.t1 + 0.6;
+    const vis = !sh.full && !sh.fullclip && t > sh.t0 - 0.05 && t < sh.t1 + 0.6;
     e.box.style.visibility = vis ? "visible" : "hidden";
     if (!vis) return;
     const tin = sh.t0 + (n === 0 ? 0.3 : 0.15), tout = Math.min(sh.t1, END + 0.3) - 0.4;
@@ -292,12 +292,18 @@ window.seek = async (t) => {
   const endK = sp(t, END, "base");
   ["prog", "brand"].forEach((id) => ($(id).style.opacity = 1 - endK));
 
-  const FS = TL.shots.find((sh) => sh.full && t > sh.t0 - 0.6 && t < sh.t1 + 0.6);
+  const FS = TL.shots.find((sh) => (sh.full || sh.fullclip) && t > sh.t0 - 0.6 && t < sh.t1 + 0.6);
   let fullK = 0;
   if (FS) {
     fullK = Math.min(io((t - FS.t0 + 0.1) / 0.5), 1 - io((t - FS.t1 + 0.4) / 0.5));
     const fi = $("fullimg");
-    if (!fi.src.endsWith(FS.full)) fi.src = FS.full;
+    if (FS.fullclip) {
+      const span = FS.t1 - FS.t0 - 0.3, rate = Math.max(1, FS.frames / 30 / span);
+      const n = clamp(Math.floor((t - FS.t0) * 30 * rate) + 1, 1, FS.frames);
+      const src = `clips/${FS.fullclip}/${String(n).padStart(5, "0")}.jpg`;
+      if (!fi.src.endsWith(src)) { fi.src = src; await fi.decode().catch(() => {}); }
+      fi.style.width = (FS.width || 1500) + "px";
+    } else if (!fi.src.endsWith(FS.full)) { fi.src = FS.full; fi.style.width = "1300px"; }
     $("fullchip").textContent = FS.chip || "";
     const z = 0.97 + 0.04 * clamp((t - FS.t0) / (FS.t1 - FS.t0));
     set($("fullwrap"), { visibility: fullK > 0 ? "visible" : "hidden", opacity: fullK });
@@ -319,7 +325,9 @@ window.seek = async (t) => {
     const pose = screenPose(it, t);
     const el = IMG[it.s];
     if (it.clip) {
-      const n = clamp(Math.floor((t - it.t) * 30) + 1, 1, it.frames);
+      // the recording is fitted to its time on screen: sped up (never slowed) so it ends as the next item starts
+      const span = Math.max(0.5, it.tEnd - it.t - 0.25), rate = Math.max(it.minRate ?? 1, it.frames / 30 / span);
+      const n = clamp(Math.floor((t - it.t) * 30 * rate) + 1, 1, it.frames);
       const src = `clips/${it.clip}/${String(n).padStart(5, "0")}.jpg`;
       if (!el.src.endsWith(src)) { el.src = src; await el.decode().catch(() => {}); }
       set(el, { width: SW + "px", height: VH + "px", objectFit: "cover" });
