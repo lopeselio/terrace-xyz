@@ -1,0 +1,106 @@
+{
+ "mine": [
+  {
+   "k": "prompt",
+   "text": "Use Terrace. Find Arsenal v Real Madrid tomorrow and challenge my mate to a $5 1v1: I say Arsenal win. Preview it, and since I'm saying yes now to exactly that, place it and give me the link and invite text.",
+   "t": 0.0
+  },
+  {
+   "k": "tool",
+   "text": "terrace-solana - terrace_matches (MCP)()",
+   "t": 2.2
+  },
+  {
+   "k": "result",
+   "text": "40 matches on Terrace.",
+   "t": 4.4
+  },
+  {
+   "k": "say",
+   "text": "Found it: Arsenal v Real Madrid, Wed 9 Dec, 20:00 UTC (match 1635610). There's already a full-time result market (78), so \"Arsenal win\" is the home side on that market. I'll get the preview first.",
+   "t": 6.6
+  },
+  {
+   "k": "tool",
+   "text": "terrace-solana - terrace_challenge (MCP)(market: 78, side: \"home\", stake: 5)",
+   "t": 7.1
+  },
+  {
+   "k": "result",
+   "text": "PREVIEW, not placed yet. 1v1 challenge: you back home win on \"Full-time result\" for $5.00; whoever accepts backs not home win with the same. Winner ta\u2026",
+   "t": 8.29
+  },
+  {
+   "k": "tool",
+   "text": "terrace-solana - terrace_challenge (MCP)(market: 78, side: \"home\", stake: 5, confirm: true)",
+   "t": 10.49
+  },
+  {
+   "k": "result",
+   "text": "Challenge #3 is live: https://solana.terrace.social/c/3",
+   "t": 12.69
+  },
+  {
+   "k": "say",
+   "text": "Your challenge is live: you've bet $5 that Arsenal beat Real Madrid.\n\n**Link:** https://solana.terrace.social/c/3\n\n**Invite text** (I added the team names so it's clear):\n> I bet you $5 that Arsenal beat Real Madrid tomorrow (Wed 9 Dec, 20:00 UTC). You say they don't? Open https://solana.terrace.social/c/3, or paste the link into your Claude (with Terrace) and say accept. Winner takes $10, settled by the Terrace resolver on Solana.\n\n**Details:**\n- **Market:** full-time result (market 78). You win only if Arsenal win. A draw or a Real Madrid win goes to your mate.\n- **Stakes:** $5 each in free test dollars on Solana devnet. Your $5 is already held by Terrace until the bet settles. The winner gets $10.\n- **Who can accept:** anyone who has the link, since I didn't have your mate's wallet address. Only send it to them.\n- **Deadline:** betting closes at kick-off. If nobody accepts by then, you can cancel the bet with `terrace_call_off`.\n- **Transaction:** [view on Solana explorer](https://explorer.solana.com/tx/4kumMsL8UNsyCZQqRyG79joy6hvpa56MRY8a4KEpd7cxRJ3X2HQtg7SZop6AqJua5BP5JJv27nvyevX7ViV87GWs?cluster=devnet)\n\nAfter full time and the window for challenging the result, I can collect your winnings if Arsenal won.",
+   "t": 14.89
+  }
+ ],
+ "mate": [
+  {
+   "k": "prompt",
+   "text": "My mate sent me this Terrace challenge: https://solana.terrace.social/c/3 . Show me the details. If it's a plain Arsenal-win bet for $5, I'm saying yes: accept it.",
+   "t": 0.0
+  },
+  {
+   "k": "tool",
+   "text": "terrace-solana - terrace_challenge_details (MCP)(challenge: \"https://solana.terrace.social/c/3\")",
+   "t": 2.2
+  },
+  {
+   "k": "result",
+   "text": "Challenge #3: \"Full-time result: home win\"",
+   "t": 4.4
+  },
+  {
+   "k": "say",
+   "text": "I haven't accepted it yet. The stake is $5, but accepting would put you on the side against Arsenal, not for them.\n\n**Challenge #3: Arsenal v Real Madrid, full-time result**\n- **Your mate backs:** Arsenal (home) win\n- **You'd back:** \"not home win\", which means you win if it's a **draw or a Real Madrid win**\n- **Stake:** $5.00 each, and the winner gets $10.00 (free devnet test dollars)\n- **Who can take it:** anyone with the link. Nobody has taken it yet.\n- **Betting closes:** Wed 9 Dec 2026, 20:00 UTC\n- **Who settles it:** the Terrace resolver's reporters, using the official final score\n\nIf you'd wanted a bet where you back Arsenal, this isn't it. Your mate already has that side. If you're happy to take Real Madrid or a draw for $5, say so and I'll get the accept preview for you to confirm. If you'd rather back Arsenal, I can set up a separate challenge where you're on the Arsenal side instead.",
+   "t": 6.6
+  },
+  {
+   "k": "prompt",
+   "text": "Yes, I'll take the draw or Real Madrid for $5. Accept it.",
+   "t": 8.2
+  },
+  {
+   "k": "tool",
+   "text": "terrace-solana - terrace_accept_challenge (MCP)(challenge: \"https://solana.terrace.social/c/3\")",
+   "t": 10.4
+  },
+  {
+   "k": "result",
+   "text": "PREVIEW, not placed yet. Accept challenge #3: you back not home win on \"Full-time result: home win\" with $5.00. Winner takes $10.00.",
+   "t": 12.6
+  },
+  {
+   "k": "say",
+   "text": "The preview matches exactly what you agreed to (#3, not home win, $5, winner takes $10), so I'm confirming.",
+   "t": 14.03
+  },
+  {
+   "k": "tool",
+   "text": "terrace-solana - terrace_accept_challenge (MCP)(challenge: \"https://solana.terrace.social/c/3\", confirm: true)",
+   "t": 14.53
+  },
+  {
+   "k": "result",
+   "text": "You're on: challenge #3, you back not home win with $5.00. Winner takes $10.00 once the resolver settles it; then run terrace_collect.",
+   "t": 16.73
+  },
+  {
+   "k": "say",
+   "text": "You've accepted challenge #3, and the bet is placed.\n\n- **Match:** Arsenal v Real Madrid, full-time result\n- **Your side:** a draw or a Real Madrid win. Your mate has Arsenal.\n- **Stake:** $5.00 each, and the winner gets $10.00 (free devnet test dollars)\n- **Transaction:** [view on Solana Explorer (devnet)](https://explorer.solana.com/tx/5NncGPbgZWgKhw6SsPomcEv97mwxW39cq52SHqcxNBwz8YbM4ehyD4M2VCA2YSa5iPUrEjWV2YpQhFT1X1aPotxw?cluster=devnet)\n\nThe resolver settles it from the official final score once the match ends and the dispute window closes. If you win, ask me to collect and I'll claim the $10.",
+   "t": 18.93
+  }
+ ]
+}
