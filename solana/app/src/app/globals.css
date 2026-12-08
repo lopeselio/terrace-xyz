@@ -631,5 +631,9 @@ img { display: block; }
 .world-price { flex: 1; display: flex; justify-content: space-between; padding: 8px 12px; border-radius: var(--r-md); background: var(--deep); border: 1px solid var(--line); font-size: 13px; color: var(--ink-2); }
 .world-price b { font-family: var(--cond); font-size: 16px; color: var(--ink); }
 .world-price.yes b { color: var(--green); }
+button.world-price { font: inherit; font-size: 13px; cursor: pointer; min-height: 40px; align-items: center; transition: border-color .15s, background .15s; }
+button.world-price:hover { border-color: var(--green); }
+button.world-price.no:hover { border-color: var(--red); }
+button.world-price:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
 /* "Settled by Terrace Resolver" link (ui.tsx SettledBy) */
 .settled-by { display: inline-flex; align-items: center; gap: 4px; color: var(--blue); font-size: 12px; font-weight: 600; }
