@@ -63,6 +63,10 @@ export interface WorldMarket {
   /** From World's API (when WORLD_API_KEY is set): the event, e.g. "Arsenal vs AFC Bournemouth". */
   eventTicker?: string;
   eventTitle?: string;
+  /** World's market ticker, e.g. "WXUCL-26DEC091745COMORBET-COMO": keys the price stream. */
+  marketTicker?: string;
+  /** Kickoff (unix seconds), from World's API. */
+  kickoff?: number;
   /** Best bid/ask for YES, from World's API. */
   yesBid?: number | null;
   yesAsk?: number | null;
@@ -616,6 +620,8 @@ function apiToMarket(e: ApiEvent, m: ApiMarket): WorldMarket {
     lastTradeAt: null,
     eventTicker: e.ticker,
     eventTitle: e.title,
+    marketTicker: m.ticker,
+    kickoff: e.strikeDate,
     yesBid: num(m.yesBid),
     yesAsk: num(m.yesAsk),
   };
