@@ -207,10 +207,11 @@ def desktop_repo(pg):
     """The open-source resolver on GitHub: the folders, then the README."""
     pg.goto("https://github.com/lopeselio/terrace-resolver"); wait(5)
     yield
-    wait(2)
-    scroll(pg, 520, 2.4); wait(1.6)
-    scroll(pg, 600, 2.4); wait(1.6)
-    scroll(pg, 600, 2.4); wait(1.5)
+    wait(1.8)
+    y = pg.evaluate("""() => { const h=[...document.querySelectorAll('h2')].find(e => e.textContent.trim().startsWith('Any API can report')); return h ? h.getBoundingClientRect().top : null }""")
+    scroll(pg, (y or 1400) - 30, 2.6); wait(3.6)
+    scroll(pg, 240, 1.6); wait(3.0)
+    scroll(pg, 280, 1.6); wait(2.6)
 
 
 def gameday(pg):

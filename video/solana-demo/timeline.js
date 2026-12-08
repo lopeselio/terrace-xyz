@@ -1,5 +1,5 @@
 window.TIMELINE = {
- "dur": 179.33,
+ "dur": 179.41,
  "shots": [
   {
    "id": "intro",
@@ -144,7 +144,9 @@ window.TIMELINE = {
    "items": [
     {
      "clip": "flash",
-     "frames": 847
+     "frames": 847,
+     "f": 0,
+     "tr": "push"
     }
    ],
    "vo": "When a match goes live, Flash opens. I call Ronaldo to score before half-time, Terrace AI writes the rule from live data, and it closes before the whistle.",
@@ -472,29 +474,29 @@ window.TIMELINE = {
      }
     }
    ],
-   "vo": "Every market settles on the Terrace Resolver. Reporters vote, including a Chainlink CRE workflow that reads the match and reports through its forwarder. Two agree, a ten-minute dispute window opens, then it's final.",
+   "vo": "Every market settles on the open-source Terrace Resolver. Reporters vote, including a Chainlink CRE workflow through its forwarder. Two agree, a dispute window opens, then it's final.",
    "voT0": 147.15000000000003,
-   "voT1": 161.39000000000004,
+   "voT1": 159.79000000000002,
    "t0": 146.875,
-   "t1": 161.665
+   "t1": 160.065
   },
   {
    "id": "repo",
-   "title": "Open source",
+   "title": "Any API",
    "hot": [
-    "Open"
+    "API"
    ],
    "subs": [],
    "items": [],
    "fullclip": "desktop_repo",
-   "frames": 448,
+   "frames": 570,
    "width": 1280,
-   "chip": "github.com/lopeselio/terrace-resolver \u00b7 MIT",
-   "vo": "And the resolver is open source: the program, the SDK, the reporter node and the CRE workflow, ready for any prediction market on Solana.",
-   "voT0": 161.94000000000003,
-   "voT1": 171.94000000000003,
-   "t0": 161.665,
-   "t1": 172.215
+   "chip": "github.com/lopeselio/terrace-resolver \u00b7 MIT \u00b7 any API can report",
+   "vo": "And it works with any API. A data provider signs its answer, anyone relays it, and it counts only when sources agree. No answer for a week? Every market refunds.",
+   "voT0": 160.34000000000003,
+   "voT1": 172.02000000000004,
+   "t0": 160.065,
+   "t1": 172.295
   },
   {
    "id": "end",
@@ -513,10 +515,10 @@ window.TIMELINE = {
    "vo": "This is Terrace. Play at solana dot terrace dot social.",
    "end": true,
    "tail": 2.6,
-   "voT0": 172.49000000000004,
-   "voT1": 176.73000000000005,
-   "t0": 172.215,
-   "t1": 179.33
+   "voT0": 172.57000000000002,
+   "voT1": 176.81000000000003,
+   "t0": 172.295,
+   "t1": 179.41
   }
  ]
 };
