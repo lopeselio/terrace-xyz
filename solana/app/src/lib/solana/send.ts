@@ -14,7 +14,7 @@ export function programError(e: unknown): string {
  * Build a v0 transaction for `payer`, have it signed (Privy, silently), send it and wait for
  * confirmation. Returns the base58 signature.
  */
-export async function sendInstructions(payer: PublicKey, ixs: TransactionInstruction[], signTx: (tx: Uint8Array) => Promise<Uint8Array>): Promise<string> {
+export async function sendInstructions(payer: PublicKey, ixs: TransactionInstruction[], signTx: (tx: Uint8Array) => Promise<Uint8Array>, units = 400_000): Promise<string> {
   const conn = connection();
   if ((await conn.getBalance(payer).catch(() => LOW_SOL)) < LOW_SOL) {
     await fetch("/api/onboard", { method: "POST", body: JSON.stringify({ address: payer.toBase58() }) }).catch(() => {});
@@ -23,7 +23,7 @@ export async function sendInstructions(payer: PublicKey, ixs: TransactionInstruc
   const message = new TransactionMessage({
     payerKey: payer,
     recentBlockhash: blockhash,
-    instructions: [ComputeBudgetProgram.setComputeUnitLimit({ units: 400_000 }), ...ixs],
+    instructions: [ComputeBudgetProgram.setComputeUnitLimit({ units }), ...ixs],
   }).compileToV0Message();
   const tx = new VersionedTransaction(message);
   // Simulate first: a clear program error beats a failed transaction the fan has to read about.

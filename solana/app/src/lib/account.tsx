@@ -32,6 +32,8 @@ export type SendCall = {
   ixs: (me: PublicKey) => Promise<TransactionInstruction[]>;
   /** Stake in dollars, if any. */
   dollars?: number;
+  /** Compute budget, when the default 400k isn't enough (pm-AMM swaps need ~800k). */
+  units?: number;
 };
 
 type Ctx = {
@@ -115,7 +117,7 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
       const sig = await sendInstructions(me, ixs, async (tx) => {
         const { signedTransaction } = await live.current.signTransaction({ transaction: tx, wallet: w, chain: "solana:devnet", options: silent });
         return signedTransaction;
-      });
+      }, call.units);
       // Tell the indexer straight away so the feed and points don't wait for the next poll.
       fetch("/api/activity", { method: "POST", body: JSON.stringify({ sig }) }).catch(() => {});
       window.dispatchEvent(new Event("terrace-sent"));

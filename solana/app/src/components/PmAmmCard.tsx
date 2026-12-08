@@ -49,6 +49,7 @@ export function PmAmmCard({ fixtureId, home }: { fixtureId: number; home: string
       await send({
         label: `pmamm-${kind}`,
         dollars: kind === "buy" ? amt : undefined,
+        units: 1_000_000,
         ixs: async (me) => {
           const r = await fetch("/api/pmamm/tx", { method: "POST", body: JSON.stringify({ fixture: fixtureId, user: me.toBase58(), kind, side, amount: amt }) });
           const j = (await r.json()) as { ixs?: IxJson[]; error?: string };
