@@ -15,3 +15,12 @@ production-settings:
     workflow-path: "./main.ts"
     config-path: "./config.production.json"
     secrets-path: "../secrets.yaml"
+
+# Live results on devnet through the mock forwarder; scripts/runner.ts writes config.live.json each round.
+live-settings:
+  user-workflow:
+    workflow-name: "terrace-solana-settlement-live"
+  workflow-artifacts:
+    workflow-path: "./main.ts"
+    config-path: "./config.live.json"
+    secrets-path: "../secrets.yaml"

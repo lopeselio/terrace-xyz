@@ -9,3 +9,8 @@ production-settings:
   rpcs:
     - chain-name: solana-devnet
       url: https://api.devnet.solana.com
+
+live-settings:
+  rpcs:
+    - chain-name: solana-devnet
+      url: ${CRE_SOLANA_RPC_URL}
