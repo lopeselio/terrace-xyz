@@ -34,6 +34,7 @@ Restart=always
 RestartSec=20
 MemoryMax=${4:-700M}
 Environment=CRE_BIN=$HOME/.cre/bin/cre
+Environment=PATH=$HOME/.bun/bin:$HOME/.cre/bin:/usr/local/bin:/usr/bin:/bin
 [Install]
 WantedBy=multi-user.target
 UNIT
