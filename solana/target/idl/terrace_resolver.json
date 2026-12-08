@@ -497,6 +497,88 @@
       ]
     },
     {
+      "name": "submit_attestation",
+      "docs": [
+        "Any API as a reporter. The transaction carries an Ed25519 signature-verify instruction",
+        "(right before this one) over `attestation_message(question, round, outcome)`; the",
+        "signing key must be a registered reporter. Anyone can relay it and pay the fee."
+      ],
+      "discriminator": [
+        238,
+        220,
+        255,
+        105,
+        183,
+        211,
+        40,
+        83
+      ],
+      "accounts": [
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "question",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  113,
+                  117,
+                  101,
+                  115,
+                  116,
+                  105,
+                  111,
+                  110
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "question.id",
+                "account": "Question"
+              }
+            ]
+          }
+        },
+        {
+          "name": "disputer",
+          "writable": true
+        },
+        {
+          "name": "treasury",
+          "writable": true
+        },
+        {
+          "name": "instructions",
+          "address": "Sysvar1nstructions1111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "outcome",
+          "type": "u64"
+        }
+      ]
+    },
+    {
       "name": "upsert_fixture",
       "discriminator": [
         63,
@@ -587,6 +669,57 @@
           "type": "i64"
         }
       ]
+    },
+    {
+      "name": "void_stale",
+      "docs": [
+        "Liveness: if reporters never agree (an API dies, a match is abandoned and nobody",
+        "reports), anyone can settle the question as VOID a week after it was due, and every",
+        "market on it refunds. A pending dispute bond goes back to the disputer."
+      ],
+      "discriminator": [
+        203,
+        244,
+        15,
+        146,
+        222,
+        43,
+        30,
+        226
+      ],
+      "accounts": [
+        {
+          "name": "question",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  113,
+                  117,
+                  101,
+                  115,
+                  116,
+                  105,
+                  111,
+                  110
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "question.id",
+                "account": "Question"
+              }
+            ]
+          }
+        },
+        {
+          "name": "disputer",
+          "writable": true
+        }
+      ],
+      "args": []
     },
     {
       "name": "vote",
@@ -845,6 +978,11 @@
       "code": 6008,
       "name": "WindowOpen",
       "msg": "Dispute window is still open"
+    },
+    {
+      "code": 6009,
+      "name": "BadAttestation",
+      "msg": "Missing or invalid signed attestation"
     }
   ],
   "types": [
