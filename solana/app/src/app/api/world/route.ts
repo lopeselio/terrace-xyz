@@ -4,9 +4,9 @@ import { getWorldMarket, getWorldMarkets, getWorldResolution, type WorldCategory
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
-const TTL = 30_000;
+const TTL = 300_000;
 const cache = new Map<string, { at: number; body: unknown }>();
-const headers = { "Cache-Control": "s-maxage=30, stale-while-revalidate=60" };
+const headers = { "Cache-Control": "s-maxage=300, stale-while-revalidate=3600" };
 
 /**
  * World (world.xyz) markets read from Solana mainnet, no API key.
