@@ -27,7 +27,10 @@ export function WorldMarkets({ limit = 6 }: { limit?: number }) {
   return (
     <div className="sec">
       <SectionHead title="World markets" more="world.xyz" href="https://world.xyz" />
-      <div className="umeta" style={{ margin: "-4px 0 8px" }}>What other football markets on Solana are pricing. Prices are the last trade.</div>
+      <div className="umeta" style={{ margin: "-4px 0 8px" }}>
+        What World, another football prediction market on Solana, is pricing.{" "}
+        {shown.some((m) => m.priceSource === "quote") ? "Live prices from World's API." : "Prices are the last trade."}
+      </div>
       <div className="world-list">
         {shown.map((m) => (
           <a key={m.id} href={m.url} target="_blank" rel="noreferrer" className="card world-card">
@@ -35,7 +38,14 @@ export function WorldMarkets({ limit = 6 }: { limit?: number }) {
               <div style={{ flex: 1, minWidth: 0 }}>
                 {m.league && <div className="eyebrow">{m.league}</div>}
                 <div className="uname">{m.title}</div>
-                {m.outcomeLabel && <div className="umeta">{m.outcomeLabel}</div>}
+                {m.eventTitle ? (
+                  <div className="umeta">
+                    {m.eventTitle}
+                    {m.closesAt ? ` · ${new Date(m.closesAt * 1000).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" })}` : ""}
+                  </div>
+                ) : (
+                  m.outcomeLabel && <div className="umeta">{m.outcomeLabel}</div>
+                )}
               </div>
               <Icon name="share" size={14} />
             </div>
