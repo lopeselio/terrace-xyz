@@ -29,6 +29,7 @@ export function PmAmmCard({ fixtureId, home }: { fixtureId: number; home: string
   const [v, setV] = useState<PmView | null | undefined>(undefined);
   const [amount, setAmount] = useState(10);
   const [busy, setBusy] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const r = await fetch(`/api/pmamm?fixture=${fixtureId}&history=1${address ? `&user=${address}` : ""}`).catch(() => null);
@@ -45,6 +46,7 @@ export function PmAmmCard({ fixtureId, home }: { fixtureId: number; home: string
 
   const trade = async (kind: "buy" | "sell" | "claim", side?: "yes" | "no", amt?: number) => {
     setBusy(`${kind}${side ?? ""}`);
+    setErr(null);
     try {
       await send({
         label: `pmamm-${kind}`,
@@ -59,7 +61,8 @@ export function PmAmmCard({ fixtureId, home }: { fixtureId: number; home: string
       });
       await load();
     } catch (e) {
-      showError(e);
+      console.warn("[pm-AMM trade]", e);
+      setErr(showError(e));
     } finally {
       setBusy(null);
     }
@@ -73,7 +76,7 @@ export function PmAmmCard({ fixtureId, home }: { fixtureId: number; home: string
       if (!r.ok) throw new Error("The test USDC tap gives once an hour. Try again soon.");
       await load();
     } catch (e) {
-      showError(e);
+      setErr(showError(e));
     } finally {
       setBusy(null);
     }
@@ -115,6 +118,7 @@ export function PmAmmCard({ fixtureId, home }: { fixtureId: number; home: string
             <span className="umeta" style={{ marginLeft: "auto" }}>{busy?.startsWith("buy") ? "Trading…" : `Tap a side to buy $${amount}`}</span>
           </div>
         )}
+        {err && <div className="umeta" role="alert" style={{ color: "var(--red-ink)", marginTop: 8 }}>{err}</div>}
         {me && (
           <div style={{ marginTop: 12, borderTop: "1px solid var(--line, #2a2f3a)", paddingTop: 10 }}>
             <div className="row" style={{ justifyContent: "space-between" }}>
@@ -163,7 +167,8 @@ function PriceChart({ history, now }: { history: { t: number; p: number }[]; now
   // Carry the last price from before the window into it, so the line starts at the left edge.
   const before = all.filter((h) => h.t < start).pop();
   const pts = [...(before ? [{ t: start, p: before.p }] : []), ...all.filter((h) => h.t >= start)];
-  if (pts.length === 1) pts.unshift({ t: start, p: pts[0].p });
+  // Before our first sample the market sat at its opening price: extend it to the left edge.
+  if (pts[0].t > start) pts.unshift({ t: start, p: pts[0].p });
   const x = (t: number) => PAD + ((t - start) / Math.max(end - start, 1)) * (W - 2 * PAD);
   const y = (p: number) => PAD + (1 - p) * (H - 2 * PAD);
   const path = (f: (p: number) => number) =>
