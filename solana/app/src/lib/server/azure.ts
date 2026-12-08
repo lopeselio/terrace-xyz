@@ -10,7 +10,7 @@ import bs58 from "bs58";
  * else. Without AZURE_TABLES_CONNECTION (local dev) everything lives in memory instead.
  */
 
-export type TableName = "reactions" | "streakrepairs" | "pushsubs" | "pushsent" | "messages" | "backs" | "follows" | "activity";
+export type TableName = "reactions" | "streakrepairs" | "pushsubs" | "pushsent" | "messages" | "backs" | "follows" | "activity" | "pmprices";
 
 type Entity = { partitionKey: string; rowKey: string; [k: string]: unknown };
 
