@@ -166,7 +166,8 @@ export async function marketTrades(market: string): Promise<{ trades: Trade[]; v
   const query = `{ PmTrade(where: { market: { _eq: "${market}" } }, order_by: { time: desc }, limit: 200) { trader side buy usdc shares time signature } PmMarket_by_pk(id: "${market}") { volume } }`;
   try {
     const headers: Record<string, string> = { "content-type": "application/json" };
-    if (process.env.SOLANA_INDEXER_SECRET) headers["x-hasura-admin-secret"] = process.env.SOLANA_INDEXER_SECRET;
+    // Local `envio dev` Hasura wants its admin secret; the hosted endpoint is public and rejects one.
+    if (process.env.SOLANA_INDEXER_SECRET && /localhost|127\.0\.0\.1/.test(url)) headers["x-hasura-admin-secret"] = process.env.SOLANA_INDEXER_SECRET;
     const r = await fetch(url, { method: "POST", headers, body: JSON.stringify({ query }), signal: AbortSignal.timeout(5000), cache: "no-store" });
     const j = (await r.json()) as { data?: { PmTrade: (Omit<Trade, "usdc" | "shares"> & { usdc: string; shares: string })[]; PmMarket_by_pk: { volume: string } | null } };
     if (!j.data) {
