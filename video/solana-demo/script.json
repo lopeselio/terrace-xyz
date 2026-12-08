@@ -17,7 +17,17 @@
     "tr": "rise"
    }
   ],
-  "vo": "Every football group chat is full of calls nobody can hold you to. Terrace turns them into markets on Solana, settled by an open-source resolver and Chainlink."
+  "vo": "Every football group chat is full of calls nobody can hold you to. Terrace turns them into markets on Solana, settled by an open-source resolver and Chainlink.",
+  "logos": [
+   [
+    "solana.svg",
+    "Solana"
+   ],
+   [
+    "chainlink.png",
+    "Chainlink CRE"
+   ]
+  ]
  },
  {
   "id": "signin",
@@ -32,12 +42,28 @@
   ],
   "items": [
    {
-    "s": "14-profile",
+    "clip": "login",
+    "frames": 214,
     "f": 0,
+    "tr": "fade"
+   },
+   {
+    "s": "01-home-top",
+    "f": 0.8,
     "tr": "push"
    }
   ],
-  "vo": "Sign in with just your email. Privy opens your Solana account in seconds: no seed phrase, no extension, and test dollars ready to play."
+  "vo": "Sign in with just your email. Privy opens your Solana account in seconds: no seed phrase, no extension, and test dollars ready to play.",
+  "logos": [
+   [
+    "privy.png",
+    "Privy"
+   ],
+   [
+    "solana.svg",
+    "Solana"
+   ]
+  ]
  },
  {
   "id": "home",
@@ -135,8 +161,20 @@
   ],
   "logos": [
    [
+    "predict.png",
+    "PREDICT"
+   ],
+   [
     "envio.png",
     ""
+   ],
+   [
+    "polymarket.png",
+    "Polymarket"
+   ],
+   [
+    "jupiter.png",
+    "Jupiter"
    ]
   ],
   "items": [
@@ -188,7 +226,13 @@
     "tr": "push"
    }
   ],
-  "vo": "I type my take. Terrace AI turns it into a rule I can read, checked against live match data. Publish it with five dollars and it's a market."
+  "vo": "I type my take. Terrace AI turns it into a rule I can read, checked against live match data. Publish it with five dollars and it's a market.",
+  "logos": [
+   [
+    "claude.svg",
+    "Claude"
+   ]
+  ]
  },
  {
   "id": "thesis",
@@ -416,7 +460,17 @@
     }
    }
   ],
-  "vo": "Add Terrace to your home screen and turn on alerts: results, challenges, followers, and swing alerts when a goal flips one of your bets."
+  "vo": "Add Terrace to your home screen and turn on alerts: results, challenges, followers, and swing alerts when a goal flips one of your bets.",
+  "logos": [
+   [
+    "vercel.svg",
+    "Vercel"
+   ],
+   [
+    "microsoftazure.svg",
+    "Azure"
+   ]
+  ]
  },
  {
   "id": "resolver",
@@ -437,6 +491,10 @@
    [
     "solana.svg",
     "Solana"
+   ],
+   [
+    "helius.png",
+    "Helius"
    ]
   ],
   "items": [
@@ -480,6 +538,7 @@
    }
   ],
   "vo": "This is Terrace. Play at solana dot terrace dot social.",
-  "end": true
+  "end": true,
+  "tail": 3.5
  }
 ]

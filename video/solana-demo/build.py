@@ -48,7 +48,7 @@ def main():
         t += d + GAP
     for a, b in zip(shots, shots[1:]):
         a["t1"] = b["t0"]
-    shots[-1]["t1"] = round(shots[-1]["voT1"] + TAIL, 3)
+    shots[-1]["t1"] = round(shots[-1]["voT1"] + shots[-1].get("tail", TAIL), 3)
     total = shots[-1]["t1"]
 
     out = [{k: v for k, v in s.items() if k != "clip"} for s in shots]

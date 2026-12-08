@@ -1,5 +1,5 @@
 window.TIMELINE = {
- "dur": 176.22,
+ "dur": 178.72,
  "shots": [
   {
    "id": "intro",
@@ -20,6 +20,16 @@ window.TIMELINE = {
     }
    ],
    "vo": "Every football group chat is full of calls nobody can hold you to. Terrace turns them into markets on Solana, settled by an open-source resolver and Chainlink.",
+   "logos": [
+    [
+     "solana.svg",
+     "Solana"
+    ],
+    [
+     "chainlink.png",
+     "Chainlink CRE"
+    ]
+   ],
    "voT0": 0.5,
    "voT1": 10.58,
    "t0": 0,
@@ -38,12 +48,28 @@ window.TIMELINE = {
    ],
    "items": [
     {
-     "s": "14-profile",
+     "clip": "login",
+     "frames": 214,
      "f": 0,
+     "tr": "fade"
+    },
+    {
+     "s": "01-home-top",
+     "f": 0.8,
      "tr": "push"
     }
    ],
    "vo": "Sign in with just your email. Privy opens your Solana account in seconds: no seed phrase, no extension, and test dollars ready to play.",
+   "logos": [
+    [
+     "privy.png",
+     "Privy"
+    ],
+    [
+     "solana.svg",
+     "Solana"
+    ]
+   ],
    "voT0": 11.13,
    "voT1": 20.41,
    "t0": 10.855,
@@ -157,8 +183,20 @@ window.TIMELINE = {
    ],
    "logos": [
     [
+     "predict.png",
+     "PREDICT"
+    ],
+    [
      "envio.png",
      ""
+    ],
+    [
+     "polymarket.png",
+     "Polymarket"
+    ],
+    [
+     "jupiter.png",
+     "Jupiter"
     ]
    ],
    "items": [
@@ -215,6 +253,12 @@ window.TIMELINE = {
     }
    ],
    "vo": "I type my take. Terrace AI turns it into a rule I can read, checked against live match data. Publish it with five dollars and it's a market.",
+   "logos": [
+    [
+     "claude.svg",
+     "Claude"
+    ]
+   ],
    "voT0": 64.04,
    "voT1": 73.64,
    "t0": 63.765,
@@ -475,6 +519,16 @@ window.TIMELINE = {
     }
    ],
    "vo": "Add Terrace to your home screen and turn on alerts: results, challenges, followers, and swing alerts when a goal flips one of your bets.",
+   "logos": [
+    [
+     "vercel.svg",
+     "Vercel"
+    ],
+    [
+     "microsoftazure.svg",
+     "Azure"
+    ]
+   ],
    "voT0": 144.84000000000003,
    "voT1": 153.32000000000002,
    "t0": 144.565,
@@ -499,6 +553,10 @@ window.TIMELINE = {
     [
      "solana.svg",
      "Solana"
+    ],
+    [
+     "helius.png",
+     "Helius"
     ]
    ],
    "items": [
@@ -547,10 +605,11 @@ window.TIMELINE = {
    ],
    "vo": "This is Terrace. Play at solana dot terrace dot social.",
    "end": true,
+   "tail": 3.5,
    "voT0": 170.98000000000002,
    "voT1": 175.22000000000003,
    "t0": 170.705,
-   "t1": 176.22
+   "t1": 178.72
   }
  ]
 };

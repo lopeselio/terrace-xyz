@@ -32,7 +32,13 @@
   .hot { color: var(--green); }
   .subs { margin-top: 34px; display: grid; gap: 14px; }
   .sub { display: flex; gap: 16px; align-items: baseline; font-weight: 600; font-size: 31px; line-height: 1.25; color: var(--ink2); }
-  .logos { display: flex; gap: 14px; margin-top: 18px; }
+  .logos { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 18px; }
+  .logos img { border-radius: 6px; }
+  #stack { display: grid; grid-template-columns: repeat(7, auto); gap: 12px; justify-content: center; margin-top: 8px; }
+  #stack span { display: flex; align-items: center; gap: 9px; height: 50px; padding: 0 16px; border-radius: 12px; background: #f4f4f2; font-weight: 700; font-size: 19px; color: #0b1a2e; }
+  #stack span img { height: 24px; border-radius: 5px; }
+  #stack span.dark { background: #161616; border: 1px solid #2a2a2a; color: var(--ink); }
+  #stackLabel { font-family: var(--mono); font-size: 14px; letter-spacing: 2px; text-transform: uppercase; color: var(--ink3); margin-top: 10px; }
   .logos span { display: flex; align-items: center; gap: 10px; height: 60px; padding: 0 20px; border-radius: 14px; background: #f4f4f2; }
   .logos img { height: 30px; display: block; }
   .logos span.dark { background: #161616; border: 1px solid #2a2a2a; } .logos span.dark b { color: var(--ink); }
@@ -110,7 +116,11 @@
     <div class="tag">Back your <span style="color:var(--green)">take.</span></div>
     <div class="url">solana.terrace.social</div>
     <div class="built">Built on <img src="assets/solana.svg" alt="" style="background:none;border-radius:0" /> Solana · Settled by the Terrace Resolver + <img src="assets/chainlink.png" alt="" /> Chainlink CRE</div>
-    <div class="built" style="font-size:20px;color:var(--ink3)">pm-AMM by PREDICT · indexed by Envio · terrace-solana-mcp on npm</div>
+    <div id="stackLabel">Built with</div>
+    <div id="stack">
+      <span><img src="assets/solana.svg" alt="" />Solana</span><span><img src="assets/chainlink.png" alt="" />Chainlink CRE</span><span><img src="assets/predict.png" alt="" />PREDICT pm-AMM</span><span class="dark"><img src="assets/envio.png" alt="" /></span><span class="dark"><img src="assets/privy.png" alt="" />Privy</span><span><img src="assets/jupiter.png" alt="" />Jupiter</span><span><img src="assets/polymarket.png" alt="" />Polymarket</span>
+      <span><img src="assets/helius.png" alt="" />Helius</span><span><img src="assets/claude.svg" alt="" />Claude · MCP</span><span><img src="assets/vercel.svg" alt="" />Vercel</span><span><img src="assets/microsoftazure.svg" alt="" />Azure</span><span><img src="assets/nextdotjs.svg" alt="" />Next.js</span><span><img src="assets/rust.svg" alt="" />Rust · Anchor</span><span><img src="assets/npm.svg" alt="" />npm</span>
+    </div>
   </div>
 </div>
 <div id="hud"></div>
@@ -153,7 +163,11 @@ ITEMS.forEach((it, i) => (it.tEnd = ITEMS[i + 1] ? ITEMS[i + 1].t : DUR));
 
 const view = $("view");
 const IMG = {};
-for (const s of new Set(ITEMS.map((i) => i.s))) {
+// a screen recording plays as a numbered JPG sequence (clips/<name>/00001.jpg), 30 fps
+const CLIPIMG = document.createElement("img");
+CLIPIMG.className = "scr"; CLIPIMG.alt = ""; view.appendChild(CLIPIMG);
+for (const it of ITEMS) if (it.clip) { it.s = "clip:" + it.clip; IMG[it.s] = CLIPIMG; }
+for (const s of new Set(ITEMS.filter((i) => !i.clip).map((i) => i.s))) {
   const im = document.createElement("img");
   im.className = "scr"; im.src = `screens/${s}.png`; im.alt = "";
   view.appendChild(im); IMG[s] = im;
@@ -180,7 +194,7 @@ const shotEls = SHOTS.map((sh, n) => {
   const subEls = sh.subs.map((s) => { const d = document.createElement("div"); d.className = "sub"; d.innerHTML = `<i></i><span>${s}</span>`; subs.appendChild(d); return d; });
   if (sh.logos) {
     const d = document.createElement("div"); d.className = "logos";
-    d.innerHTML = sh.logos.map(([src, label]) => `<span${src === "envio.png" ? ' class="dark"' : ""}><img src="assets/${src}" alt="" />${label ? `<b>${label}</b>` : ""}</span>`).join("");
+    d.innerHTML = sh.logos.map(([src, label]) => `<span${["envio.png", "privy.png"].includes(src) ? ' class="dark"' : ""}><img src="assets/${src}" alt="" />${label ? `<b>${label}</b>` : ""}</span>`).join("");
     subs.appendChild(d); subEls.push(d);
   }
   box.appendChild(subs);
@@ -219,7 +233,7 @@ function layoutShots() { for (const e of shotEls) e.box.style.top = 500 - e.box.
 
 const PHONE = { cx: 1390, cy: 500, s: 0.96 };
 const SW = 442, VH = 832;
-const heightOf = (s) => { const im = IMG[s]; return SW * (im.naturalHeight / im.naturalWidth || 2); };
+const heightOf = (s) => { const im = IMG[s]; return s.startsWith("clip:") ? VH : SW * (im.naturalHeight / im.naturalWidth || 2); };
 
 // a long screen scrolls slowly from top to bottom while it is up
 function screenPose(it, t) {
@@ -304,6 +318,12 @@ window.seek = async (t) => {
     const p = it.tr === "fade" ? io((t - it.t) / 0.35) : sp(t, it.t, it.tr === "sheet" ? "base" : "snappy");
     const pose = screenPose(it, t);
     const el = IMG[it.s];
+    if (it.clip) {
+      const n = clamp(Math.floor((t - it.t) * 30) + 1, 1, it.frames);
+      const src = `clips/${it.clip}/${String(n).padStart(5, "0")}.jpg`;
+      if (!el.src.endsWith(src)) { el.src = src; await el.decode().catch(() => {}); }
+      set(el, { width: SW + "px", height: VH + "px", objectFit: "cover" });
+    }
     el.style.visibility = "visible"; el.style.zIndex = 2;
     let base = "", op = 1;
     if (it.tr === "push") base = `translateX(${(1 - p) * SW}px)`;
