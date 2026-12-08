@@ -2,8 +2,19 @@
 
 [World](https://world.xyz) is a self-custodial prediction market on Solana that is also built into Phantom.
 Every market resolves through Chainlink. Terrace shows World's live football markets next to its own.
-Today it reads them straight from Solana mainnet, because World's HTTP APIs need a key and a key takes
-2–5 days to get.
+With `WORLD_API_KEY` set (server-side only), Terrace reads World's HTTP API: upcoming match events
+with kickoff, both clubs, live bid/ask on every outcome (home, draw, away) and the event ticker for
+deep links. Without a key, or if the API fails, it falls back to reading Solana mainnet directly.
+
+## With the API key
+
+| Piece | Where it comes from |
+| - | - |
+| Events | `GET /api/v1/events?tags=soccer` (header `x-api-key`): ticker, title ("Arsenal vs AFC Bournemouth"), kickoff (`strikeDate`), league tag. Futures are skipped. |
+| Markets + prices | `GET /api/v1/markets?eventTicker=…`: one binary market per outcome, `yesBid`/`yesAsk` (mid = the price we show), status, result, and the on-chain accounts (`marketLedger`, YES/NO mints). |
+| Matching | A World market attaches to a Terrace match only when both clubs are in the World event's title, so another game's "Will Arsenal win?" can't. |
+| Links | `https://world.xyz/event/{eventTicker}`. |
+
 
 - Code: `solana/app/src/lib/world.ts`
 - Route: `GET /api/world` (30 s cache)
