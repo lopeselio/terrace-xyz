@@ -35,7 +35,7 @@ export async function GET(req: Request) {
       const category: WorldCategory = cat === "sports" || cat === "all" ? cat : "football";
       const limit = Math.min(100, Math.max(1, Number(q.get("limit")) || 40));
       const markets = await getWorldMarkets({ category, limit, includeFinal: q.get("final") === "1" });
-      body = { source: "solana-mainnet", program: "prediCtPZCttYMvm2W3PtxmMxLmT1dtN7riU6Cxh6tM", at: Math.floor(Date.now() / 1000), markets };
+      body = { source: process.env.WORLD_API_KEY ? "world-api" : "solana-mainnet", program: "prediCtPZCttYMvm2W3PtxmMxLmT1dtN7riU6Cxh6tM", at: Math.floor(Date.now() / 1000), markets };
     }
     cache.set(key, { at: Date.now(), body });
     return NextResponse.json(body, { headers });

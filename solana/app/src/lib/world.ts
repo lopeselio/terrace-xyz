@@ -58,8 +58,14 @@ export interface WorldMarket {
   yesMint: string;
   noMint: string;
   openInterest: number;
-  priceSource: "last-trade" | "resolution" | null;
+  priceSource: "last-trade" | "resolution" | "quote" | null;
   lastTradeAt: number | null;
+  /** From World's API (when WORLD_API_KEY is set): the event, e.g. "Arsenal vs AFC Bournemouth". */
+  eventTicker?: string;
+  eventTitle?: string;
+  /** Best bid/ask for YES, from World's API. */
+  yesBid?: number | null;
+  yesAsk?: number | null;
 }
 
 export type MarketVariant = "up-down" | "match-result" | "tournament-winner" | "tournament-winner-v2" | "chainlink" | "unknown";
@@ -553,8 +559,93 @@ function toWorldMarket(a: WorldMarketAccount, meta: MintMeta | undefined, price:
 }
 
 /** Live World markets (football by default), read from mainnet without an API key. */
+// ---------- World API (with a key) ----------
+// World's HTTP API (x-api-key, server-side only) carries what the chain doesn't: kickoff, the event
+// (both clubs), live bid/ask and the event ticker for deep links. Without a key we read the chain.
+
+const API = "https://api.world.xyz/api/v1";
+const worldKey = () => process.env.WORLD_API_KEY || "";
+
+type ApiEvent = { ticker: string; title: string; strikeDate: number; tags: string[]; category: string; openInterest: number };
+type ApiMarket = {
+  ticker: string; eventTicker: string; title: string; status: string; result: string; closeTime: number; openInterest: number;
+  yesBid: number | string | null; yesAsk: number | string | null; imageUrl: string | null; metadata?: { chainlink_market_id?: string };
+  accounts?: Record<string, { marketLedger?: string; yesMint?: string; noMint?: string }>;
+};
+
+async function api<T>(path: string): Promise<T> {
+  const r = await fetch(`${API}/${path}`, { headers: { "x-api-key": worldKey() }, cache: "no-store", signal: AbortSignal.timeout(15_000) });
+  if (!r.ok) throw new Error(`world api ${path.split("?")[0]} http ${r.status}`);
+  return (await r.json()) as T;
+}
+
+// World sends prices as numbers or numeric strings depending on the market.
+const num = (v: unknown): number | null => {
+  const n = typeof v === "string" ? Number(v) : v;
+  return typeof n === "number" && Number.isFinite(n) ? n : null;
+};
+const mid = (b: unknown, a: unknown) => {
+  const x = num(b), y = num(a);
+  return x != null && y != null ? (x + y) / 2 : (x ?? y);
+};
+
+function apiToMarket(e: ApiEvent, m: ApiMarket): WorldMarket {
+  const acc = m.accounts?.[WORLD_CASH_MINT] ?? Object.values(m.accounts ?? {})[0] ?? {};
+  const draw = /draw/i.test(m.title);
+  const yes = mid(m.yesBid, m.yesAsk);
+  const final = m.status === "finalized" || m.status === "settled" || !!m.result;
+  return {
+    id: acc.marketLedger ?? m.ticker,
+    title: draw ? "Will this match end in a draw?" : `Will ${m.title} win?`,
+    yesPrice: yes,
+    noPrice: yes == null ? null : 1 - yes,
+    closesAt: m.closeTime || e.strikeDate || null,
+    status: final ? "final" : "open",
+    ...(m.result === "yes" || m.result === "no" ? { outcome: m.result } : {}),
+    url: worldEventUrl(e.ticker),
+    marketId: m.metadata?.chainlink_market_id ?? m.ticker,
+    variant: "chainlink",
+    league: e.tags.find((t) => t !== "soccer" && t !== "sports") ?? null,
+    outcomeLabel: m.title,
+    symbol: null,
+    image: m.imageUrl,
+    yesMint: acc.yesMint ?? "",
+    noMint: acc.noMint ?? "",
+    openInterest: m.openInterest / 1e6,
+    priceSource: yes == null ? null : "quote",
+    lastTradeAt: null,
+    eventTicker: e.ticker,
+    eventTitle: e.title,
+    yesBid: num(m.yesBid),
+    yesAsk: num(m.yesAsk),
+  };
+}
+
+/** Upcoming match events (not futures) with every outcome priced, from World's API. */
+async function getWorldMarketsFromApi(category: WorldCategory, limit: number, includeFinal: boolean): Promise<WorldMarket[]> {
+  const q = category === "football" ? "tags=soccer" : category === "sports" ? "category=sports" : "";
+  const { events } = await api<{ events: ApiEvent[] }>(`events?${q}&limit=200`);
+  const now = Date.now() / 1000;
+  const upcoming = events
+    .filter((e) => !e.tags.includes("futures"))
+    .filter((e) => includeFinal || e.strikeDate > now - 3 * 3600)
+    .sort((a, b) => a.strikeDate - b.strikeDate)
+    .slice(0, Math.ceil(limit / 3) + 2);
+  const lists = await mapLimit(upcoming, 6, (e) =>
+    api<{ markets: ApiMarket[] }>(`markets?eventTicker=${encodeURIComponent(e.ticker)}&limit=10`).then((r) => r.markets.map((m) => apiToMarket(e, m))).catch(() => []),
+  );
+  return lists.flat().filter((m) => includeFinal || m.status !== "final").slice(0, limit);
+}
+
 export async function getWorldMarkets(opts: GetWorldMarketsOptions = {}): Promise<WorldMarket[]> {
   const { category = "football", limit = 40, includeFinal = false, minOpenInterest = 1, priced = 24, scan = 250 } = opts;
+  if (worldKey()) {
+    try {
+      return await getWorldMarketsFromApi(category, limit, includeFinal);
+    } catch {
+      // fall back to the chain
+    }
+  }
   const all = await loadWorldMarketAccounts();
   const minOi = BigInt(Math.round(minOpenInterest * 1e6));
   const candidates = all
