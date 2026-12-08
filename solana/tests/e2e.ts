@@ -2,7 +2,7 @@
 // fixture → standard market + take market → bets (one sealed) → 1v1 → acca → league picks →
 // reporters vote → dispute + escalation → finalize → claims, duel, parlay grade, picks score.
 import * as anchor from "@coral-xyz/anchor";
-import { Keypair, LAMPORTS_PER_SOL, PublicKey, SystemProgram } from "@solana/web3.js";
+import { Ed25519Program, Keypair, LAMPORTS_PER_SOL, PublicKey, SystemProgram, SYSVAR_INSTRUCTIONS_PUBKEY, Transaction } from "@solana/web3.js";
 import { getAssociatedTokenAddressSync, getAccount } from "@solana/spl-token";
 import { createHash, randomBytes } from "node:crypto";
 import terraceIdl from "../target/idl/terrace.json";
@@ -39,6 +39,7 @@ const fxId = (id: number) => Buffer.concat([Buffer.from("fx"), le64(id), Buffer.
 
 async function main() {
   const reporters = [Keypair.generate(), Keypair.generate(), Keypair.generate()];
+  const api = Keypair.generate(); // an API that only signs attestations: never funded, never sends a tx
   const alice = Keypair.generate(), bob = Keypair.generate(), carol = Keypair.generate(), disputer = Keypair.generate();
   await fund(admin, ...reporters, alice, bob, carol, disputer);
 
@@ -49,7 +50,7 @@ async function main() {
   const bal = async (u: PublicKey) => Number((await getAccount(conn, usd(u))).amount) / 1e6;
 
   console.log("setup");
-  await resolver.methods.initConfig(reporters.map((r) => r.publicKey), 2, new BN(15), new BN(LAMPORTS_PER_SOL / 10))
+  await resolver.methods.initConfig([...reporters, api].map((r) => r.publicKey), 2, new BN(15), new BN(LAMPORTS_PER_SOL / 10))
     .accounts({ admin: admin.publicKey }).rpc();
   await terrace.methods.initGame(admin.publicKey, admin.publicKey).accounts({ admin: admin.publicKey }).rpc();
   for (const u of [alice, bob, carol]) {
@@ -159,6 +160,39 @@ async function main() {
   const tq = await resolver.account.question.fetch(takeQ);
   ok(tq.state === 3 && tq.outcome.toNumber() === 1, "escalation finalizes YES");
   ok((await conn.getBalance(disputer.publicKey)) >= before - 10000, "disputer gets the bond back when right");
+
+  console.log("any API as a reporter: signed attestations relayed by anyone");
+  {
+    const rule = "API attestation: Liverpool win the toss";
+    const id = sha(Buffer.from("attest"), Buffer.from(rule));
+    const q = pda(R, Buffer.from("question"), id);
+    await resolver.methods.createQuestion([...id], 1, new BN(FIX), new BN(kickoff), rule).accounts({ payer: admin.publicKey }).rpc();
+    const message = (round: number, outcome: bigint) =>
+      Buffer.concat([Buffer.from("TERRACE_RESOLVER_V1"), R.toBuffer(), q.toBuffer(), Buffer.from([round]), le64(outcome)]);
+    const relay = async (signer: Keypair, msg: Buffer, outcome: anchor.BN) => {
+      const tx = new Transaction().add(
+        Ed25519Program.createInstructionWithPrivateKey({ privateKey: signer.secretKey, message: msg }),
+        await resolver.methods.submitAttestation(outcome)
+          .accounts({ question: q, disputer: admin.publicKey, treasury, instructions: SYSVAR_INSTRUCTIONS_PUBKEY }).instruction(),
+      );
+      return provider.sendAndConfirm(tx); // the relayer (admin here) pays; the API never touches SOL
+    };
+    const fails = async (p: Promise<unknown>) => { try { await p; return false; } catch { return true; } };
+    ok(await fails(relay(alice, message(0, 1n), YES)), "a non-reporter's attestation is rejected");
+    ok(await fails(relay(api, message(0, 2n), YES)), "a signature over a different outcome is rejected");
+    ok(await fails(relay(api, message(1, 1n), YES)), "a signature for another round is rejected");
+    await relay(api, message(0, 1n), YES);
+    let st = await resolver.account.question.fetch(q);
+    ok(st.state === 0 && st.votes[0].reporter.equals(api.publicKey), "the API's signed YES counts as its vote");
+    await vote(q, reporters[2], YES);
+    st = await resolver.account.question.fetch(q);
+    ok(st.state === 1 && st.outcome.toNumber() === 1, "API + node reporter reach quorum: YES proposed");
+    ok(await fails(resolver.methods.voidStale().accounts({ question: takeQ, disputer: disputer.publicKey }).rpc()), "void_stale refuses a settled question");
+    const fresh = sha(Buffer.from("stale"), Buffer.from(rule));
+    const fq = pda(R, Buffer.from("question"), fresh);
+    await resolver.methods.createQuestion([...fresh], 1, new BN(FIX), new BN(kickoff), "stale check").accounts({ payer: admin.publicKey }).rpc();
+    ok(await fails(resolver.methods.voidStale().accounts({ question: fq, disputer: disputer.publicKey }).rpc()), "void_stale waits a week past the event");
+  }
 
   let tooSoon = false;
   try { await resolver.methods.finalize().accounts({ question: fxQ }).rpc(); } catch { tooSoon = true; }
