@@ -338,6 +338,8 @@ function ParlaySheet({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [placed, setPlaced] = useState<number | null>(null);
+  // Placing clears the slip, so the confirmation keeps its own count of legs.
+  const [placedLegs, setPlacedLegs] = useState(0);
   const dollars = Math.max(0, Number(stake) || 0);
   const potId = Math.floor(Math.max(...closes, 0) / WEEK);
   const potEnds = (potId + 1) * WEEK;
@@ -355,8 +357,10 @@ function ParlaySheet({
   async function place() {
     setBusy(true);
     setError(null);
+    const legs = slip.length;
     try {
       await onPlace(dollars, currency);
+      setPlacedLegs(legs);
       setPlaced(dollars);
     } catch (e) {
       setError(showError(e));
@@ -374,7 +378,7 @@ function ParlaySheet({
           </div>
           <div className="sheet-title" style={{ fontSize: 26 }}>Parlay placed</div>
           <div className="umeta" style={{ fontSize: 13, marginTop: 4 }}>
-            ${placed.toFixed(2)} on {slip.length} legs. Check your legs after full time; the pot pays out once the week closes.
+            ${placed.toFixed(2)} on {placedLegs} legs. Check your legs after full time; the pot pays out once the week closes.
           </div>
           <button className="cta cta-sm" style={{ marginTop: 16 }} onClick={onClose}>Done</button>
         </div>
