@@ -28,8 +28,13 @@ NO, the price moves with each trade, and an **Envio** HyperIndex indexer (`index
 flow into the match page. Terrace opens each pm-AMM market at the bookmakers' line and resolves it from
 the Terrace Resolver.
 
-Next to the fans' own markets, Terrace shows the deep markets on the same match from **World** (read
-straight from mainnet) and **Polymarket / Kalshi via Jupiter's Prediction Market API**.
+Next to the fans' own markets, Terrace shows the deep markets on the same match from **World** and
+**Polymarket / Kalshi via Jupiter's Prediction Market API**. World is built in through its APIs: prices
+stream live from World's websocket, each match page has World's price chart and live score, and fans
+can back or sell any World outcome with USDC from their Terrace wallet (World's Order API builds the
+trade, the Privy wallet signs it on mainnet, World's Lander submits it). Open World positions, with
+profit so far, show on Game Day. Without an API key Terrace falls back to reading World's markets
+straight from Solana mainnet.
 
 Everything settles on **Terrace Resolver**, an MIT-licensed outcome resolution program any Solana
 prediction market can read.
