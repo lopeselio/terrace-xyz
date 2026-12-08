@@ -9,7 +9,7 @@ SSH="ssh -i $HOME/.ssh/terrace_azure"
 D=terrace-solana
 
 $SSH $VM "mkdir -p $D/.keys $D/target && chmod 700 $D/.keys"
-rsync -az --delete -e "$SSH" --exclude node_modules --exclude bun.lock --exclude .house-state.json resolver-node agents deployments $VM:$D/
+rsync -az --delete -e "$SSH" --exclude node_modules --exclude bun.lock --exclude .house-state.json sdk resolver-node agents deployments $VM:$D/
 # House spend state goes over once, so a re-deploy never rewinds its daily cap.
 rsync -az --ignore-existing -e "$SSH" agents/.house-state.json $VM:$D/agents/ 2>/dev/null || true
 rsync -az -e "$SSH" target/types target/idl $VM:$D/target/
@@ -20,7 +20,7 @@ $SSH $VM bash -s <<'REMOTE'
 set -e
 D=$HOME/terrace-solana
 chmod 600 $D/.keys/* $D/resolver-node/.env $D/agents/.env
-(cd $D/resolver-node && ~/.bun/bin/bun install --silent) && (cd $D/agents && ~/.bun/bin/bun install --silent)
+(cd $D/sdk && ~/.bun/bin/bun install --silent) && (cd $D/resolver-node && ~/.bun/bin/bun install --silent) && (cd $D/agents && ~/.bun/bin/bun install --silent)
 unit() { # name dir command
   sudo tee /etc/systemd/system/terrace-sol-$1.service >/dev/null <<UNIT
 [Unit]
