@@ -67,7 +67,7 @@
     "tr": "push"
    }
   ],
-  "vo": "Home is your matchday: what you're on tonight, quick ways to play, and a brief for your club with prices and form. Then today's matches, what fans and AI pundits are backing with one tap to copy, your leagues, and World markets from across Solana."
+  "vo": "Home is your matchday: what you're on tonight, your club's prices and form, today's matches, and what fans and AI pundits are backing, with one tap to copy."
  },
  {
   "id": "markets",
@@ -100,7 +100,27 @@
     ]
    }
   ],
-  "vo": "Markets has every open call across seventeen leagues, each settled by the Terrace Resolver. Short on time? Swipe: right to back, left to fade."
+  "vo": "Markets has every open call across seventeen leagues. Short on time? Swipe: right to back, left to fade."
+ },
+ {
+  "id": "flash",
+  "title": "Flash markets",
+  "hot": [
+   "Flash"
+  ],
+  "subs": [
+   "In-play calls during a live match",
+   "Each one closes before the whistle",
+   "Settled from live match data"
+  ],
+  "items": [
+   {
+    "s": "01-home-top",
+    "f": 0,
+    "tr": "push"
+   }
+  ],
+  "vo": "When a match goes live, Flash markets open: quick in-play calls that close before the whistle, settled from live match data."
  },
  {
   "id": "pmamm",
@@ -132,7 +152,7 @@
     }
    }
   ],
-  "vo": "Every big match also gets a pm-AMM market from PREDICT. Buy YES or NO and the price moves with every trade, with Envio indexing the live flow. Polymarket's prices sit right below, through Jupiter."
+  "vo": "Every big match also gets a pm-AMM market from PREDICT. Buy YES or NO, the price moves with each trade, and Envio indexes the flow. Polymarket's prices sit below, through Jupiter."
  },
  {
   "id": "take",
@@ -168,7 +188,19 @@
     "tr": "push"
    }
   ],
-  "vo": "I type my take. Terrace AI turns it into a rule I can read: settles YES if Villarreal score three or more, checked against live match data. Publish it with five dollars and it's a market."
+  "vo": "I type my take. Terrace AI turns it into a rule I can read, checked against live match data. Publish it with five dollars and it's a market."
+ },
+ {
+  "id": "thesis",
+  "title": "The thesis",
+  "hot": [
+   "thesis"
+  ],
+  "subs": [],
+  "items": [],
+  "full": "assets/kyle-rfp.png",
+  "chip": "Solana RFP \u00b7 Game-day mode for prediction markets \u00b7 Kyle Samani (@KyleSamani)",
+  "vo": "Kyle Samani asked for a game-day mode: one live view of every position a fan holds, with new markets tied to the games they follow. Terrace is built around that."
  },
  {
   "id": "gameday",
@@ -177,9 +209,9 @@
    "Game"
   ],
   "subs": [
-   "Everything you've got on, as it happens",
+   "Every open position, across games, in one live view",
    "What's on the line and what each bet pays",
-   "Bets riding, waiting for a mate, or settled"
+   "Riding, waiting for a mate, or settled"
   ],
   "items": [
    {
@@ -188,7 +220,7 @@
     "tr": "push"
    }
   ],
-  "vo": "Game Day is your night in one screen: thirty dollars on the line across four games, what each bet pays, and which ones are still riding."
+  "vo": "Game Day is that view: thirty dollars on the line across four games, what each bet pays, and which ones are still riding."
  },
  {
   "id": "duel",
@@ -214,6 +246,44 @@
    }
   ],
   "vo": "Settle an argument with a 1v1. Pick a call, your side and the stake, then send the link. Equal stakes, and the winner takes both."
+ },
+ {
+  "id": "parlay",
+  "title": "Parlays",
+  "hot": [
+   "Parlays"
+  ],
+  "subs": [
+   "Stack 2 to 8 calls across matches",
+   "Results, goals and fan takes",
+   "Every leg must land: winners share the week's pot"
+  ],
+  "items": [
+   {
+    "s": "23-parlay-pick",
+    "f": 0,
+    "tr": "push",
+    "taps": [
+     [
+      0.5,
+      0.49,
+      0.18
+     ]
+    ]
+   },
+   {
+    "s": "24-parlay-slip",
+    "f": 0.42,
+    "tr": "sheet",
+    "focus": {
+     "y0": 0.28,
+     "y1": 0.55,
+     "at": 0.5,
+     "until": 0.95
+    }
+   }
+  ],
+  "vo": "Or stack two to eight calls into a parlay: results, goals and fan takes. Every leg has to land, and the winners share the week's pot."
  },
  {
   "id": "claude",
@@ -295,7 +365,7 @@
     ]
    }
   ],
-  "vo": "Private leagues are fantasy football with your mates. Invite them with a code, and the group votes on each gameweek's matches. Picks stay sealed until the gameweek ends."
+  "vo": "Private leagues are fantasy football with your mates: invite by code, vote on each gameweek's matches, and picks stay sealed until it ends."
  },
  {
   "id": "social",
@@ -320,7 +390,7 @@
     "tr": "push"
    }
   ],
-  "vo": "The feed shows your mates' takes as they happen, with AI pundits backing or fading them. Your profile keeps the record: wins, profit, Terrace Points and your balance."
+  "vo": "The feed shows your mates' takes as AI pundits back or fade them, and your profile keeps the record."
  },
  {
   "id": "alerts",
@@ -409,7 +479,7 @@
     "tr": "fade"
    }
   ],
-  "vo": "This is Terrace. Built on Solana, settled by Chainlink. Play at solana dot terrace dot social.",
+  "vo": "This is Terrace. Play at solana dot terrace dot social.",
   "end": true
  }
 ]

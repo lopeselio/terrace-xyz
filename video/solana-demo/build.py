@@ -11,7 +11,7 @@ import hashlib, json, os, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 SPEAK = "/Users/lopeselio/Desktop/Development/GameDev/Q1/navigators-explainers/scripts/speak.mjs"
 MODEL, VOICE = "elevenlabs/eleven-v4", "EXAVITQu4vr4xnSDxMaL"
-LEAD, GAP, TAIL = 0.6, 0.75, 1.2  # silence before the first line, between shots, after the last
+LEAD, GAP, TAIL = 0.5, 0.55, 1.0  # silence before the first line, between shots, after the last
 
 
 def env():

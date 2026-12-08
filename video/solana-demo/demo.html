@@ -101,6 +101,10 @@
     </div>
   </div>
 
+  <div id="fullwrap" style="position:absolute;inset:0;z-index:7;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding-top:40px;gap:20px;visibility:hidden">
+    <div id="fullchip" style="font-family:var(--mono);font-size:17px;letter-spacing:1.4px;text-transform:uppercase;color:var(--green-ink);border:1px solid #1f5133;background:#0b1a10;border-radius:999px;padding:10px 22px"></div>
+    <img id="fullimg" alt="" style="width:1300px;border-radius:18px;border:1px solid #2a2a2a;box-shadow:0 40px 120px rgba(0,0,0,0.7)" />
+  </div>
   <div id="end">
     <img class="logo" src="assets/terrace.png" alt="" />
     <div class="tag">Back your <span style="color:var(--green)">take.</span></div>
@@ -237,7 +241,7 @@ window.seek = async (t) => {
 
   SHOTS.forEach((sh, n) => {
     const e = shotEls[n];
-    const vis = t > sh.t0 - 0.05 && t < sh.t1 + 0.6;
+    const vis = !sh.full && t > sh.t0 - 0.05 && t < sh.t1 + 0.6;
     e.box.style.visibility = vis ? "visible" : "hidden";
     if (!vis) return;
     const tin = sh.t0 + (n === 0 ? 0.3 : 0.15), tout = Math.min(sh.t1, END + 0.3) - 0.4;
@@ -274,10 +278,22 @@ window.seek = async (t) => {
   const endK = sp(t, END, "base");
   ["prog", "brand"].forEach((id) => ($(id).style.opacity = 1 - endK));
 
+  const FS = TL.shots.find((sh) => sh.full && t > sh.t0 - 0.6 && t < sh.t1 + 0.6);
+  let fullK = 0;
+  if (FS) {
+    fullK = Math.min(io((t - FS.t0 + 0.1) / 0.5), 1 - io((t - FS.t1 + 0.4) / 0.5));
+    const fi = $("fullimg");
+    if (!fi.src.endsWith(FS.full)) fi.src = FS.full;
+    $("fullchip").textContent = FS.chip || "";
+    const z = 0.97 + 0.04 * clamp((t - FS.t0) / (FS.t1 - FS.t0));
+    set($("fullwrap"), { visibility: fullK > 0 ? "visible" : "hidden", opacity: fullK });
+    set(fi, { transform: `scale(${z}) translateY(${(1 - fullK) * 30}px)` });
+  } else $("fullwrap").style.visibility = "hidden";
+  ["prog", "brand"].forEach((id) => ($(id).style.opacity = (1 - endK) * (1 - fullK)));
   const pin = sp(t, 0.5, "heavy");
   const pout = io((t - END) / 0.6);
   const ps = PHONE.s * (1 + 0.004 * Math.sin(t * 0.8));
-  set($("phone"), { transform: `translate(${PHONE.cx - 235 * ps + pout * 140}px, ${PHONE.cy - 480 * ps + (1 - pin) * 120 + 2 * Math.sin(t * 0.6)}px) scale(${ps})`, opacity: pin * (1 - pout) });
+  set($("phone"), { transform: `translate(${PHONE.cx - 235 * ps + pout * 140}px, ${PHONE.cy - 480 * ps + (1 - pin) * 120 + 2 * Math.sin(t * 0.6)}px) scale(${ps})`, opacity: pin * (1 - pout) * (1 - fullK) });
 
   let ci = -1;
   for (let i = 0; i < ITEMS.length; i++) if (t >= ITEMS[i].t) ci = i;
