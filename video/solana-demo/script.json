@@ -11,7 +11,7 @@
    "Settled by an open-source resolver and Chainlink CRE"
   ],
   "items": [],
-  "vo": "Every football group chat is full of calls nobody can hold you to. Terrace turns them into markets on Solana, settled by an open-source resolver and Chainlink.",
+  "vo": "Every group chat is full of football calls nobody can hold you to. Terrace turns them into markets on Solana.",
   "logos": [
    [
     "solana.svg",
@@ -219,7 +219,7 @@
   "items": [
    {
     "clip": "chat",
-    "frames": 972,
+    "frames": 959,
     "f": 0,
     "tr": "push"
    }
@@ -298,7 +298,7 @@
    ]
   ],
   "items": [],
-  "vo": "Your Claude can play too. With terrace-solana-mcp from npm, my Claude found Arsenal versus Real Madrid and opened a five dollar challenge. My mate's Claude read the link, checked whose side it was on, and accepted once my mate said yes.",
+  "vo": "Your Claude can play too. With terrace-solana-mcp, my Claude opened a five dollar challenge on Arsenal versus Real Madrid, and my mate's Claude checked the link and accepted.",
   "fullclip": "claude_duel",
   "frames": 807,
   "width": 1500,
@@ -412,7 +412,21 @@
     }
    }
   ],
-  "vo": "Every market settles on the Terrace Resolver, open source on Solana. Reporters vote on the result, including a Chainlink CRE workflow that reads the match and reports through its forwarder. Two agree, a ten-minute dispute window opens, then it's final."
+  "vo": "Every market settles on the Terrace Resolver. Reporters vote, including a Chainlink CRE workflow that reads the match and reports through its forwarder. Two agree, a ten-minute dispute window opens, then it's final."
+ },
+ {
+  "id": "repo",
+  "title": "Open source",
+  "hot": [
+   "Open"
+  ],
+  "subs": [],
+  "items": [],
+  "fullclip": "desktop_repo",
+  "frames": 448,
+  "width": 1280,
+  "chip": "github.com/lopeselio/terrace-resolver \u00b7 MIT",
+  "vo": "And the resolver is open source: the program, the SDK, the reporter node and the CRE workflow, ready for any prediction market on Solana."
  },
  {
   "id": "end",

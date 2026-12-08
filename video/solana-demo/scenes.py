@@ -178,7 +178,7 @@ def chat(pg):
     wait(1)
     box = pg.locator("input[placeholder^='Your take']")
     tap(pg, box, 0.3)
-    pg.keyboard.type("Arsenal beat Real Madrid by two or more", delay=55)
+    pg.keyboard.type("Both Arsenal and Real Madrid score", delay=55)
     pg.keyboard.press("Enter")
     wait(2.5)
     tap(pg, pg.locator("button:has-text('Make it a market')").last, 0.3)
@@ -201,6 +201,16 @@ def desktop_resolver(pg):
     wait(2)
     scroll(pg, 450, 2.2); wait(1.5)
     tap(pg, pg.locator("button:has-text('Chainlink CRE')"), 2.5)
+
+
+def desktop_repo(pg):
+    """The open-source resolver on GitHub: the folders, then the README."""
+    pg.goto("https://github.com/lopeselio/terrace-resolver"); wait(5)
+    yield
+    wait(2)
+    scroll(pg, 520, 2.4); wait(1.6)
+    scroll(pg, 600, 2.4); wait(1.6)
+    scroll(pg, 600, 2.4); wait(1.5)
 
 
 def gameday(pg):
@@ -274,7 +284,7 @@ def flash(pg):
     scroll(pg, 300, 1.4); wait(2)
 
 
-SCENES = {f.__name__: f for f in [chat, desktop_home, desktop_resolver, home, markets, swipe_deck, pmamm, take, gameday, duel, parlay, leagues, social, profile, resolver, flash]}
+SCENES = {f.__name__: f for f in [desktop_repo, chat, desktop_home, desktop_resolver, home, markets, swipe_deck, pmamm, take, gameday, duel, parlay, leagues, social, profile, resolver, flash]}
 
 
 def run(name, ctx):

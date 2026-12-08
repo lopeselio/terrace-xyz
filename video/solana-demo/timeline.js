@@ -1,5 +1,5 @@
 window.TIMELINE = {
- "dur": 177.68,
+ "dur": 178.63,
  "shots": [
   {
    "id": "intro",
@@ -13,7 +13,7 @@ window.TIMELINE = {
     "Settled by an open-source resolver and Chainlink CRE"
    ],
    "items": [],
-   "vo": "Every football group chat is full of calls nobody can hold you to. Terrace turns them into markets on Solana, settled by an open-source resolver and Chainlink.",
+   "vo": "Every group chat is full of football calls nobody can hold you to. Terrace turns them into markets on Solana.",
    "logos": [
     [
      "solana.svg",
@@ -29,9 +29,9 @@ window.TIMELINE = {
    "width": 1280,
    "chip": "solana.terrace.social \u00b7 live on Solana devnet",
    "voT0": 0.5,
-   "voT1": 10.58,
+   "voT1": 7.7,
    "t0": 0,
-   "t1": 10.855
+   "t1": 7.975
   },
   {
    "id": "signin",
@@ -68,10 +68,10 @@ window.TIMELINE = {
      "Solana"
     ]
    ],
-   "voT0": 11.13,
-   "voT1": 20.41,
-   "t0": 10.855,
-   "t1": 20.685
+   "voT0": 8.25,
+   "voT1": 17.53,
+   "t0": 7.975,
+   "t1": 17.805
   },
   {
    "id": "home",
@@ -93,10 +93,10 @@ window.TIMELINE = {
     }
    ],
    "vo": "Home is your matchday: your club's prices and form, today's matches, and what fans and AI pundits are backing.",
-   "voT0": 20.96,
-   "voT1": 28.96,
-   "t0": 20.685,
-   "t1": 29.235
+   "voT0": 18.08,
+   "voT1": 26.08,
+   "t0": 17.805,
+   "t1": 26.355
   },
   {
    "id": "markets",
@@ -125,10 +125,10 @@ window.TIMELINE = {
     }
    ],
    "vo": "Markets has every open call across seventeen leagues: tap a price and the bet is placed. Short on time? Swipe right to back, left to fade.",
-   "voT0": 29.51,
-   "voT1": 39.11,
-   "t0": 29.235,
-   "t1": 39.385
+   "voT0": 26.63,
+   "voT1": 36.23,
+   "t0": 26.355,
+   "t1": 36.505
   },
   {
    "id": "flash",
@@ -150,10 +150,10 @@ window.TIMELINE = {
     }
    ],
    "vo": "When a match goes live, Flash markets open: quick in-play calls that close before the whistle, settled from live match data.",
-   "voT0": 39.660000000000004,
-   "voT1": 48.300000000000004,
-   "t0": 39.385,
-   "t1": 48.575
+   "voT0": 36.78,
+   "voT1": 45.42,
+   "t0": 36.505,
+   "t1": 45.695
   },
   {
    "id": "pmamm",
@@ -199,10 +199,10 @@ window.TIMELINE = {
     }
    ],
    "vo": "Every big match also gets a pm-AMM market from PREDICT. Buy YES or NO, the price moves with each trade, and Envio indexes the flow. Polymarket's prices sit below, through Jupiter.",
-   "voT0": 48.85000000000001,
-   "voT1": 63.41000000000001,
-   "t0": 48.575,
-   "t1": 63.685
+   "voT0": 45.97,
+   "voT1": 60.53,
+   "t0": 45.695,
+   "t1": 60.805
   },
   {
    "id": "take",
@@ -230,10 +230,10 @@ window.TIMELINE = {
      "Claude"
     ]
    ],
-   "voT0": 63.96000000000001,
-   "voT1": 71.32000000000001,
-   "t0": 63.685,
-   "t1": 71.595
+   "voT0": 61.08,
+   "voT1": 68.44,
+   "t0": 60.805,
+   "t1": 68.715
   },
   {
    "id": "chat",
@@ -249,16 +249,16 @@ window.TIMELINE = {
    "items": [
     {
      "clip": "chat",
-     "frames": 972,
+     "frames": 959,
      "f": 0,
      "tr": "push"
     }
    ],
    "vo": "Or just say it in the match chat. Tap Make it a market, Terrace AI turns the message into a rule, and once it's published your mates can back or fade it.",
-   "voT0": 71.87,
-   "voT1": 81.95,
-   "t0": 71.595,
-   "t1": 82.225
+   "voT0": 68.99,
+   "voT1": 79.07,
+   "t0": 68.715,
+   "t1": 79.345
   },
   {
    "id": "thesis",
@@ -271,10 +271,10 @@ window.TIMELINE = {
    "full": "assets/kyle-rfp.png",
    "chip": "Solana RFP \u00b7 Game-day mode for prediction markets \u00b7 Kyle Samani (@KyleSamani)",
    "vo": "Kyle Samani asked for a game-day mode: one live view of every position a fan holds. Terrace is built around that.",
-   "voT0": 82.5,
-   "voT1": 90.74,
-   "t0": 82.225,
-   "t1": 91.015
+   "voT0": 79.61999999999999,
+   "voT1": 87.85999999999999,
+   "t0": 79.345,
+   "t1": 88.135
   },
   {
    "id": "gameday",
@@ -296,10 +296,10 @@ window.TIMELINE = {
     }
    ],
    "vo": "Game Day is that view: everything on the line tonight, what each bet pays, and what's still riding.",
-   "voT0": 91.29,
-   "voT1": 98.33000000000001,
-   "t0": 91.015,
-   "t1": 98.605
+   "voT0": 88.41,
+   "voT1": 95.45,
+   "t0": 88.135,
+   "t1": 95.725
   },
   {
    "id": "duel",
@@ -321,10 +321,10 @@ window.TIMELINE = {
     }
    ],
    "vo": "Settle an argument with a 1v1: pick a call, your side and a stake, then send the link. Equal stakes, and the winner takes both.",
-   "voT0": 98.88000000000001,
-   "voT1": 108.4,
-   "t0": 98.605,
-   "t1": 108.675
+   "voT0": 96.0,
+   "voT1": 105.52,
+   "t0": 95.725,
+   "t1": 105.795
   },
   {
    "id": "claude",
@@ -344,15 +344,15 @@ window.TIMELINE = {
     ]
    ],
    "items": [],
-   "vo": "Your Claude can play too. With terrace-solana-mcp from npm, my Claude found Arsenal versus Real Madrid and opened a five dollar challenge. My mate's Claude read the link, checked whose side it was on, and accepted once my mate said yes.",
+   "vo": "Your Claude can play too. With terrace-solana-mcp, my Claude opened a five dollar challenge on Arsenal versus Real Madrid, and my mate's Claude checked the link and accepted.",
    "fullclip": "claude_duel",
    "frames": 807,
    "width": 1500,
    "chip": "Real run \u00b7 terrace-solana-mcp \u00b7 Solana devnet",
-   "voT0": 108.95000000000002,
-   "voT1": 124.55000000000001,
-   "t0": 108.675,
-   "t1": 124.825
+   "voT0": 106.07,
+   "voT1": 117.27,
+   "t0": 105.795,
+   "t1": 117.545
   },
   {
    "id": "parlay",
@@ -374,10 +374,10 @@ window.TIMELINE = {
     }
    ],
    "vo": "Or stack two to eight calls into a parlay: results, goals and fan takes. Every leg has to land, and the winners share the week's pot.",
-   "voT0": 125.10000000000002,
-   "voT1": 134.70000000000002,
-   "t0": 124.825,
-   "t1": 134.975
+   "voT0": 117.82,
+   "voT1": 127.41999999999999,
+   "t0": 117.545,
+   "t1": 127.695
   },
   {
    "id": "leagues",
@@ -399,10 +399,10 @@ window.TIMELINE = {
     }
    ],
    "vo": "Private leagues are fantasy football with your mates: invite by code, vote on each gameweek's matches, and picks stay sealed until it ends.",
-   "voT0": 135.25000000000003,
-   "voT1": 143.89000000000004,
-   "t0": 134.975,
-   "t1": 144.165
+   "voT0": 127.97,
+   "voT1": 136.61,
+   "t0": 127.695,
+   "t1": 136.885
   },
   {
    "id": "social",
@@ -430,10 +430,10 @@ window.TIMELINE = {
     }
    ],
    "vo": "The feed shows your mates' takes as AI pundits back or fade them, and your profile keeps your record and every open bet.",
-   "voT0": 144.44000000000003,
-   "voT1": 152.28000000000003,
-   "t0": 144.165,
-   "t1": 152.555
+   "voT0": 137.16,
+   "voT1": 145.0,
+   "t0": 136.885,
+   "t1": 145.275
   },
   {
    "id": "resolver",
@@ -474,11 +474,29 @@ window.TIMELINE = {
      }
     }
    ],
-   "vo": "Every market settles on the Terrace Resolver, open source on Solana. Reporters vote on the result, including a Chainlink CRE workflow that reads the match and reports through its forwarder. Two agree, a ten-minute dispute window opens, then it's final.",
-   "voT0": 152.83000000000004,
-   "voT1": 169.39000000000004,
-   "t0": 152.555,
-   "t1": 169.665
+   "vo": "Every market settles on the Terrace Resolver. Reporters vote, including a Chainlink CRE workflow that reads the match and reports through its forwarder. Two agree, a ten-minute dispute window opens, then it's final.",
+   "voT0": 145.55,
+   "voT1": 159.79000000000002,
+   "t0": 145.275,
+   "t1": 160.065
+  },
+  {
+   "id": "repo",
+   "title": "Open source",
+   "hot": [
+    "Open"
+   ],
+   "subs": [],
+   "items": [],
+   "fullclip": "desktop_repo",
+   "frames": 448,
+   "width": 1280,
+   "chip": "github.com/lopeselio/terrace-resolver \u00b7 MIT",
+   "vo": "And the resolver is open source: the program, the SDK, the reporter node and the CRE workflow, ready for any prediction market on Solana.",
+   "voT0": 160.34,
+   "voT1": 170.34,
+   "t0": 160.065,
+   "t1": 170.615
   },
   {
    "id": "end",
@@ -497,10 +515,10 @@ window.TIMELINE = {
    "vo": "This is Terrace. Play at solana dot terrace dot social.",
    "end": true,
    "tail": 3.5,
-   "voT0": 169.94000000000005,
-   "voT1": 174.18000000000006,
-   "t0": 169.665,
-   "t1": 177.68
+   "voT0": 170.89000000000001,
+   "voT1": 175.13000000000002,
+   "t0": 170.615,
+   "t1": 178.63
   }
  ]
 };
