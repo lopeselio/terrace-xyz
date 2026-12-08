@@ -217,6 +217,10 @@ window.TIMELINE = {
    ],
    "logos": [
     [
+     "world.png",
+     "World"
+    ],
+    [
      "polymarket.png",
      "Polymarket"
     ],

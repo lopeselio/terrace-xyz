@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Terrace launch tweet</title>
+<meta name="claude:search" content="A copy-ready launch post for Terrace, a social football prediction game on Solana. Two drafts in lower case, a long-form post and a short one, each with a copy button and a live character count. Styled like a dark tweet composer with a green accent." />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<style>
+/* VOICE: a launch-day handoff, crisp and ready to paste
+   IDEA: the post composer itself: the text you will post, set as it will read
+   PICTURE: two composer cards, the long post first, with copy and a live count
+   COLOUR and TYPE: terrace pitch-black ground, terrace green accent; barlow + barlow condensed
+   LAYOUT: one column, 720px, title then the two drafts, notes last */
+:root{color-scheme:light dark;--bg:light-dark(#f4f5f1,#0b0e0c);--card:light-dark(#ffffff,#121613);--line:light-dark(#dfe3dc,#26302a);--ink:light-dark(#0b0e0c,#f3f4ef);--ink2:light-dark(#4a544d,#b9c2bb);--ink3:light-dark(#7f8a82,#7f8a82);--green:#2bd46b;--green-ink:#06200f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Barlow",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:760px;margin:0 auto;padding:clamp(28px,5vw,56px) max(5vw,16px) 64px}
+h1{font:800 clamp(40px,7vw,60px)/1.0 "Barlow Condensed",sans-serif;text-transform:uppercase;margin:0 0 10px;text-wrap:balance}
+.lede{color:var(--ink2);margin:0 0 28px;max-width:62ch}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px 18px 14px;margin-bottom:22px}
+.head{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+.av{width:44px;height:44px;border-radius:50%;background:var(--green);color:var(--green-ink);display:grid;place-items:center;font:800 24px "Barlow Condensed",sans-serif;flex:none}
+.who b{display:block;font-weight:700}.who span{color:var(--ink3);font-size:14px}
+.kind{margin-left:auto;font-size:13px;color:var(--ink3);border:1px solid var(--line);border-radius:999px;padding:3px 10px;white-space:nowrap}
+.post{white-space:pre-wrap;word-break:break-word;font-size:17px;line-height:1.5;margin:4px 0 14px}
+.bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:12px}
+.count{color:var(--ink3);font-size:14px;font-variant-numeric:tabular-nums}
+.count.over{color:#e0115f}
+button{margin-left:auto;font:700 16px "Barlow",sans-serif;background:var(--green);color:var(--green-ink);border:0;border-radius:999px;padding:0 22px;height:44px;cursor:pointer}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.notes{color:var(--ink2);font-size:15px}.notes li{margin:6px 0}
+.notes code{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:1px 6px;font-size:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Ready to post</h1>
+  <p class="lede">Lower case, as asked. The long post needs X Premium (over 280 characters); the short one fits any account. Copy, paste, attach the video.</p>
+
+  <div class="card">
+    <div class="head"><div class="av">T</div><div class="who"><b>terrace</b><span>long-form post</span></div><span class="kind">premium · one post</span></div>
+    <div class="post" id="long">every football group chat is full of calls nobody can hold you to. "city won't keep a clean sheet." "ronaldo scores before half-time." you were right, and it vanished into the scroll.
+
+so we built terrace: the social prediction game for football, live on @solana devnet.
+
+how it works:
+→ say your take in the match chat, tap "make it a market"
+→ terrace ai turns it into a rule you can read before you publish
+→ your mates back it or fade it
+→ at full time it settles itself. no admin, no settle button
+
+what's in it today:
+→ flash: in-play calls during a live match that close before the whistle
+→ game day: one live view of every position you hold tonight, what each pays, what's still riding. built around @KyleSamani's call for a game-day mode for prediction markets
+→ markets across 17 leagues, tap a price to bet, or swipe right to back and left to fade
+→ 1v1 challenges by link. equal stakes, winner takes both
+→ parlays, and private leagues with picks sealed until the gameweek ends
+→ predict pm-amm prices on every big match, with live trade flow indexed by envio
+→ world and polymarket prices on the same match, side by side
+→ email sign-in through privy. no seed phrase, no extension, test dollars on sign-up
+
+your claude can play too. one line and it's in:
+claude mcp add terrace-solana -- npx -y terrace-solana-mcp
+my claude opened a $5 challenge on arsenal v real madrid, my mate's claude read the link, checked the side and accepted. every stake needs a human yes.
+
+the part i'm proudest of: everything settles on the terrace resolver, open source and mit licensed.
+→ independent reporters vote, a quorum proposes, a dispute window is enforced on chain with a bond
+→ a @chainlink cre workflow is one of the reporters
+→ any api can report: a data provider signs its answer with a key, anyone relays it, and it only counts when sources agree. no wallet, no sol needed
+→ nothing stays stuck: no answer a week after the event and every market refunds
+
+any market on solana can read it. no cpi, no oracle fee.
+
+built for the solana perps & prediction markets hackathon.
+
+play: solana.terrace.social
+code: github.com/lopeselio/terrace-solana
+resolver: github.com/lopeselio/terrace-resolver</div>
+    <div class="bar"><span class="count" id="longCount"></span><button type="button" data-copy="long">Copy post</button></div>
+  </div>
+
+  <div class="card">
+    <div class="head"><div class="av">T</div><div class="who"><b>terrace</b><span>short post</span></div><span class="kind">any account · 280</span></div>
+    <div class="post" id="short">every group chat is full of football calls nobody can hold you to.
+
+terrace on @solana turns them into markets: flash in-play, 1v1s by link, parlays, sealed leagues, and a game day view built around @KyleSamani's rfp.
+
+settled by our open-source resolver + @chainlink cre.
+
+solana.terrace.social</div>
+    <div class="bar"><span class="count" id="shortCount"></span><button type="button" data-copy="short">Copy post</button></div>
+  </div>
+
+  <ul class="notes">
+    <li>Video on X: free accounts can upload up to 2:20. The pitch is 2:29 and the demo 2:59, so post either with X Premium, or post the YouTube link and X shows its thumbnail.</li>
+    <li>Both videos now open on a title card, so the preview looks right before anyone presses play. On YouTube, also upload <code>thumb-demo.png</code> or <code>thumb-pitch.png</code> as the custom thumbnail.</li>
+    <li>Only handles I'm sure of are tagged: @solana, @KyleSamani, @chainlink. Tag predict, envio, world and privy yourself if you know their handles.</li>
+  </ul>
+</div>
+<script>
+{
+  // X counts every URL as 23 characters
+  const xLen = (t) => t.replace(/(https?:\/\/)?[a-z0-9.-]+\.(social|com|xyz|io)(\/[^\s]*)?/gi, "x".repeat(23)).length;
+  for (const [id, limit] of [["long", 25000], ["short", 280]]) {
+    const n = xLen(document.getElementById(id).textContent);
+    const c = document.getElementById(id + "Count");
+    c.textContent = `${n.toLocaleString()} / ${limit.toLocaleString()} characters`;
+    if (n > limit) c.classList.add("over");
+  }
+  for (const b of document.querySelectorAll("button[data-copy]")) {
+    b.addEventListener("click", async () => {
+      const text = document.getElementById(b.dataset.copy).textContent;
+      try { await navigator.clipboard.writeText(text); b.textContent = "Copied"; }
+      catch { const r = document.createRange(); r.selectNodeContents(document.getElementById(b.dataset.copy)); const s = getSelection(); s.removeAllRanges(); s.addRange(r); b.textContent = "Selected: press ⌘C"; }
+      setTimeout(() => (b.textContent = "Copy post"), 2200);
+    });
+  }
+}
+</script>
+</body>
+</html>
