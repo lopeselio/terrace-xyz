@@ -2,14 +2,15 @@
 import { PrivyProvider } from "@privy-io/react-auth";
 import { createSolanaRpc, createSolanaRpcSubscriptions } from "@solana/kit";
 import { AccountProvider } from "@/lib/account";
+import { browserRpcUrl, PUBLIC_RPC_URL } from "@/lib/solana/config";
 
-const RPC = process.env.NEXT_PUBLIC_SOLANA_RPC_URL || "https://api.devnet.solana.com";
-const WS = RPC.replace(/^http/, "ws");
+const RPC = browserRpcUrl();
+const WS = PUBLIC_RPC_URL.replace(/^http/, "ws");
 // Terrace plays on devnet; Jupiter prediction trades (ExternalMarkets) sign on mainnet.
-const MAINNET = process.env.NEXT_PUBLIC_SOLANA_MAINNET_RPC_URL || "https://api.mainnet-beta.solana.com";
+const MAINNET = browserRpcUrl("mainnet");
 const rpcs = {
   "solana:devnet": { rpc: createSolanaRpc(RPC), rpcSubscriptions: createSolanaRpcSubscriptions(WS), blockExplorerUrl: "https://explorer.solana.com/?cluster=devnet" },
-  "solana:mainnet": { rpc: createSolanaRpc(MAINNET), rpcSubscriptions: createSolanaRpcSubscriptions(MAINNET.replace(/^http/, "ws")), blockExplorerUrl: "https://explorer.solana.com" },
+  "solana:mainnet": { rpc: createSolanaRpc(MAINNET), rpcSubscriptions: createSolanaRpcSubscriptions("wss://api.mainnet-beta.solana.com"), blockExplorerUrl: "https://explorer.solana.com" },
 };
 
 /**

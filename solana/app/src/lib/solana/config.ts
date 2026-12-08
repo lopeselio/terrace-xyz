@@ -5,15 +5,22 @@ export const TERRACE_PROGRAM_ID = new PublicKey(process.env.NEXT_PUBLIC_TERRACE_
 export const RESOLVER_PROGRAM_ID = new PublicKey(process.env.NEXT_PUBLIC_RESOLVER_PROGRAM_ID || "Fwtgo5pu1frt6Yac2NmQTD3BtQcJVZ3PSUFaxDXLM7ja");
 /** tUSD mint. Empty until the game is initialised; read from GameConfig as a fallback. */
 export const USD_MINT_ENV = process.env.NEXT_PUBLIC_USD_MINT || "";
-export const RPC_URL = process.env.NEXT_PUBLIC_SOLANA_RPC_URL || "https://api.devnet.solana.com";
+/** Key-free public endpoint: used for websocket subscriptions and as the server fallback. */
+export const PUBLIC_RPC_URL = "https://api.devnet.solana.com";
+const SITE = process.env.NEXT_PUBLIC_SITE_URL || "https://solana.terrace.social";
+/** Browser RPC goes through /api/rpc so the RPC key stays in server env. */
+export const browserRpcUrl = (net: "devnet" | "mainnet" = "devnet") =>
+  `${typeof window === "undefined" ? SITE : window.location.origin}/api/rpc${net === "mainnet" ? "?net=mainnet" : ""}`;
+export const RPC_URL = PUBLIC_RPC_URL;
 export const CLUSTER = "devnet" as const;
 
 let conn: Connection | null = null;
-/** Shared connection (browser and server). Servers may set SOLANA_RPC_URL (e.g. Helius) to keep the public RPC for fans. */
+/** Shared connection. Server: SOLANA_RPC_URL. Browser: /api/rpc (same RPC, key kept server side). */
 export function connection() {
   if (!conn) {
-    const url = typeof window === "undefined" ? process.env.SOLANA_RPC_URL || RPC_URL : RPC_URL;
-    conn = new Connection(url, { commitment: "confirmed" });
+    conn = typeof window === "undefined"
+      ? new Connection(process.env.SOLANA_RPC_URL || PUBLIC_RPC_URL, { commitment: "confirmed" })
+      : new Connection(browserRpcUrl(), { commitment: "confirmed", wsEndpoint: PUBLIC_RPC_URL.replace(/^http/, "ws") });
   }
   return conn;
 }
