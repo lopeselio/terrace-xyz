@@ -73,3 +73,54 @@ export function finalizeIx(question: PublicKey, programId = RESOLVER_PROGRAM_ID)
     data: new Writer().raw(disc("finalize")).done(),
   });
 }
+
+// ── Any API as a reporter ────────────────────────────────────────────────────────────────
+// A reporter doesn't need a Solana wallet. It signs a 92-byte attestation with its ed25519 key
+// (an API server, an HSM, a TEE, another oracle network), and anyone relays it on chain.
+
+const ATTEST_DOMAIN = enc.encode("TERRACE_RESOLVER_V1");
+/** Native Ed25519 signature-verify program. */
+export const ED25519_PROGRAM_ID = new PublicKey("Ed25519SigVerify111111111111111111111111111");
+const SYSVAR_INSTRUCTIONS = new PublicKey("Sysvar1nstructions1111111111111111111111111");
+
+/** The exact bytes a reporter signs: domain || program || question || round (u8) || outcome (u64 LE). */
+export function attestationMessage(question: PublicKey, round: number, outcome: bigint, programId = RESOLVER_PROGRAM_ID): Uint8Array {
+  return new Writer().raw(ATTEST_DOMAIN).raw(programId.toBytes()).raw(question.toBytes()).u8(round).u64(outcome).done();
+}
+
+/** The Ed25519 verify instruction for one signed attestation (key, signature and message inline). */
+export function ed25519VerifyIx(signer: PublicKey, signature: Uint8Array, message: Uint8Array): TransactionInstruction {
+  const HEADER = 16, pkOff = HEADER, sigOff = pkOff + 32, msgOff = sigOff + 64;
+  const data = new Writer().u8(1).u8(0)
+    .u16(sigOff).u16(0xffff).u16(pkOff).u16(0xffff).u16(msgOff).u16(message.length).u16(0xffff)
+    .raw(signer.toBytes()).raw(signature).raw(message).done();
+  return new TransactionInstruction({ programId: ED25519_PROGRAM_ID, keys: [], data });
+}
+
+/**
+ * Relay a signed attestation: returns [Ed25519 verify, submit_attestation], to send in that order
+ * in one transaction. Anyone can send it; the vote counts for `signer`, which must be a reporter.
+ */
+export function submitAttestationIxs(
+  a: { signer: PublicKey; signature: Uint8Array; question: PublicKey; round: number; outcome: bigint; disputer: PublicKey; treasury: PublicKey },
+  programId = RESOLVER_PROGRAM_ID,
+): TransactionInstruction[] {
+  const message = attestationMessage(a.question, a.round, a.outcome, programId);
+  return [
+    ed25519VerifyIx(a.signer, a.signature, message),
+    new TransactionInstruction({
+      programId,
+      keys: [meta(configPda(programId), false), meta(a.question, true), meta(a.disputer, true), meta(a.treasury, true), meta(SYSVAR_INSTRUCTIONS, false)],
+      data: new Writer().raw(disc("submit_attestation")).u64(a.outcome).done(),
+    }),
+  ];
+}
+
+/** Liveness: void a question nobody settled a week after it was due, so its markets refund. */
+export function voidStaleIx(question: PublicKey, disputer: PublicKey, programId = RESOLVER_PROGRAM_ID) {
+  return new TransactionInstruction({
+    programId,
+    keys: [meta(question, true), meta(disputer, true)],
+    data: new Writer().raw(disc("void_stale")).done(),
+  });
+}
