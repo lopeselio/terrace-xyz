@@ -16,6 +16,9 @@ rsync -az -e "$SSH" target/types target/idl $VM:$D/target/
 rsync -az -e "$SSH" .keys/reporter-1.json .keys/reporter-2.json .keys/reporter-3.json \
   .keys/gaffer.json .keys/house.json .keys/onboarding.json $VM:$D/.keys/
 
+# Push alerts: a timer pokes the app's /api/push/run with its cron key (from app/.env.local, never printed).
+grep -E '^PUSH_CRON_KEY=' app/.env.local | tr -d '"' | $SSH $VM "umask 077; cat > $D/.push.env"
+
 $SSH $VM bash -s <<'REMOTE'
 set -e
 D=$HOME/terrace-solana
@@ -43,7 +46,26 @@ unit matchday resolver-node src/matchday.ts
 unit gaffer agents gaffer.ts
 unit house agents house.ts
 unit cre cre scripts/runner.ts 1500M
+sudo tee /etc/systemd/system/terrace-sol-push.service >/dev/null <<UNIT
+[Unit]
+Description=Terrace Solana push alerts
+[Service]
+Type=oneshot
+User=terrace
+EnvironmentFile=$D/.push.env
+ExecStart=/usr/bin/curl -fsS --max-time 55 -X POST -H "Authorization: Bearer \${PUSH_CRON_KEY}" https://solana.terrace.social/api/push/run
+UNIT
+sudo tee /etc/systemd/system/terrace-sol-push.timer >/dev/null <<UNIT
+[Unit]
+Description=Terrace Solana push alerts every minute
+[Timer]
+OnBootSec=60
+OnUnitActiveSec=60
+[Install]
+WantedBy=timers.target
+UNIT
 sudo systemctl daemon-reload
+sudo systemctl enable --now terrace-sol-push.timer
 sudo systemctl enable --now terrace-sol-matchday terrace-sol-cre terrace-sol-gaffer terrace-sol-house
 sudo systemctl restart terrace-sol-matchday terrace-sol-cre terrace-sol-gaffer terrace-sol-house
 sleep 8; systemctl --no-pager --lines=0 status terrace-sol-matchday terrace-sol-cre terrace-sol-gaffer terrace-sol-house | grep -E "●|Active"
