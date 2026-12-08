@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Run the Solana matchday runner, The Gaffer and Terrace House 24/7 on the Azure VM
+# (the same box as the Monad runners), as systemd services terrace-sol-*.
+# Copies code, env files and only the six keys the runners sign with. Re-run to ship changes.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+VM=terrace@4.223.115.27
+SSH="ssh -i $HOME/.ssh/terrace_azure"
+D=terrace-solana
+
+$SSH $VM "mkdir -p $D/.keys $D/target && chmod 700 $D/.keys"
+rsync -az --delete -e "$SSH" --exclude node_modules --exclude bun.lock --exclude .house-state.json resolver-node agents deployments $VM:$D/
+# House spend state goes over once, so a re-deploy never rewinds its daily cap.
+rsync -az --ignore-existing -e "$SSH" agents/.house-state.json $VM:$D/agents/ 2>/dev/null || true
+rsync -az -e "$SSH" target/types target/idl $VM:$D/target/
+rsync -az -e "$SSH" .keys/reporter-1.json .keys/reporter-2.json .keys/reporter-3.json \
+  .keys/gaffer.json .keys/house.json .keys/onboarding.json $VM:$D/.keys/
+
+$SSH $VM bash -s <<'REMOTE'
+set -e
+D=$HOME/terrace-solana
+chmod 600 $D/.keys/* $D/resolver-node/.env $D/agents/.env
+(cd $D/resolver-node && ~/.bun/bin/bun install --silent) && (cd $D/agents && ~/.bun/bin/bun install --silent)
+unit() { # name dir command
+  sudo tee /etc/systemd/system/terrace-sol-$1.service >/dev/null <<UNIT
+[Unit]
+Description=Terrace Solana $1
+After=network-online.target
+[Service]
+User=terrace
+WorkingDirectory=$D/$2
+ExecStart=$HOME/.bun/bin/bun $3
+Restart=always
+RestartSec=20
+MemoryMax=700M
+[Install]
+WantedBy=multi-user.target
+UNIT
+}
+unit matchday resolver-node src/matchday.ts
+unit gaffer agents gaffer.ts
+unit house agents house.ts
+sudo systemctl daemon-reload
+sudo systemctl enable --now terrace-sol-matchday terrace-sol-gaffer terrace-sol-house
+sudo systemctl restart terrace-sol-matchday terrace-sol-gaffer terrace-sol-house
+sleep 8; systemctl --no-pager --lines=0 status terrace-sol-matchday terrace-sol-gaffer terrace-sol-house | grep -E "●|Active"
+REMOTE
+# The Mac copies must stop, or takes get posted and markets seeded twice.
+pkill -f "bun src/matchday.ts" || true; pkill -f "bun gaffer.ts" || true; pkill -f "bun house.ts" || true
+echo "Logs: $SSH $VM 'journalctl -u terrace-sol-matchday -f'   (or -gaffer / -house)"
