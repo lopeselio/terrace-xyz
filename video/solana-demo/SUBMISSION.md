@@ -35,6 +35,12 @@ line tonight, what each bet pays and what's still riding. Around it:
 - **Terrace Resolver** (open source, MIT): reporter quorum (2 of 4), a 10-minute dispute window
   enforced on chain with a bond, an escalation round, and VOID refunds. Any Solana program reads the
   `Question` account; no CPI is needed.
+- **Any API can report**: a reporter is just an ed25519 key. An API, data vendor, exchange settlement
+  feed, HSM, TEE or another oracle network signs a 92-byte attestation (bound to the program, the
+  question and the voting round), and anyone relays it with `submit_attestation`. The reporter needs
+  no wallet and no SOL. Source files turn any REST API into a reporter with no code, and the node
+  only signs when at least two independent sources agree. If no quorum ever forms, `void_stale`
+  refunds every market a week after the event.
 - **Chainlink CRE**: a CRE workflow is one of the reporters. Its DON agrees on the final score and
   reports through the Keystone Forwarder into `on_report`, and it casts the deciding vote on fixture
   results. The resolver page marks every question CRE voted on.
