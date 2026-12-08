@@ -62,6 +62,8 @@ const configSchema = z.object({
   resultsApiBaseUrl: z.string(),
   /** Fixture ids to check besides the ones discovered on chain. */
   fixtureIds: z.array(z.number()),
+  /** Find open questions with getProgramAccounts. The CLI simulator doesn't implement it, so staging turns it off. */
+  scanOnChain: z.boolean(),
   /** Before the program is deployed (no resolver config on chain): vote for listed fixture ids anyway, to dry-run the write path. */
   assumeOpen: z.boolean(),
   /** Used when the resolver config account can't be read (program not deployed). */
@@ -122,21 +124,12 @@ function questionsInState(runtime: Runtime<Config>, client: SolanaClient, resolv
   return found;
 }
 
-/** Questions for fixture ids listed in config (one batched read). */
+/** Questions for fixture ids listed in config. One read each: the CLI simulator has no getMultipleAccounts. */
 function listedQuestions(runtime: Runtime<Config>, client: SolanaClient, resolver: Uint8Array): Candidate[] {
-  const ids = runtime.config.fixtureIds.map(BigInt);
-  if (ids.length === 0) return [];
-  const addresses = ids.map((id) => fixtureQuestionPda(id, resolver));
-  const reply = client
-    .getMultipleAccountsWithOpts(runtime, {
-      accounts: addresses.map(bytesToBase64),
-      opts: { encoding: "ENCODING_TYPE_BASE64", commitment: "COMMITMENT_TYPE_CONFIRMED" },
-    })
-    .result();
-  return ids.map((fixtureId, i) => {
-    const body = reply.value[i]?.account?.data?.body;
-    const question = body?.case === "raw" ? decodeQuestionAccount(body.value) : undefined;
-    return { fixtureId, address: toB58(addresses[i]), question };
+  return runtime.config.fixtureIds.map(BigInt).map((fixtureId) => {
+    const address = fixtureQuestionPda(fixtureId, resolver);
+    const data = readAccount(runtime, client, address);
+    return { fixtureId, address: toB58(address), question: data ? decodeQuestionAccount(data) : undefined };
   });
 }
 
@@ -200,7 +193,7 @@ export const onSettle = (runtime: Runtime<Config>): string => {
 
   // Candidates: discovered on chain, plus config-listed fixtures.
   const byId = new Map<string, Candidate>();
-  if (configData) {
+  if (configData && cfg.scanOnChain) {
     for (const state of [STATE.OPEN, STATE.DISPUTED]) {
       for (const c of questionsInState(runtime, client, resolver, state)) byId.set(String(c.fixtureId), c);
     }

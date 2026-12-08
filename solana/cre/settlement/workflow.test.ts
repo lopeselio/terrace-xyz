@@ -21,7 +21,7 @@ const withDisc = (d: Uint8Array, body: ArrayLike<number>) => r.concat(d, Uint8Ar
 const resolver = solanaAddressToBytes(TERRACE_RESOLVER_PROGRAM_ID);
 const reporter = b58(r.forwarderAuthorityPda(solanaAddressToBytes(staging.forwarderState), resolver, solanaAddressToBytes(staging.forwarderProgramId)));
 const treasury = "HDDYb8NAzwMVuobJJD4UCYzeFNgSawJ2vJhPMfFLBiLB";
-const config = { ...staging, fixtureIds: [], assumeOpen: false };
+const config = { ...staging, fixtureIds: [], assumeOpen: false, scanOnChain: true };
 
 const configAccount = withDisc(ACCOUNT_RESOLVER_CONFIG_DISCRIMINATOR, resolverConfigCodec.encode({
   admin: treasury as never, reporters: [treasury as never, reporter as never], quorum: 2,
