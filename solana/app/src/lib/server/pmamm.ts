@@ -16,12 +16,14 @@ const { PmAmmClient } = require("@pm-amm/sdk") as typeof import("@pm-amm/sdk");
 export const PMAMM_PROGRAM = new PublicKey("GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y");
 export const PMAMM_USDC = new PublicKey("3WQ8hCqTNwjrh8WzE2XyoZoUrd1miPcwWfMkmFPUMEWZ");
 /** Terrace's market maker: creator and resolution authority of every Terrace pm-AMM market. */
-export const PMAMM_AUTHORITY = new PublicKey(process.env.PMAMM_AUTHORITY || "D7Xa8uAYd8NyqRWhrqTu1mUvNYqqB94V8EsuASq3iGp4");
+export const PMAMM_AUTHORITY = new PublicKey("D7Xa8uAYd8NyqRWhrqTu1mUvNYqqB94V8EsuASq3iGp4");
 export const PMAMM_FAUCET = "https://pm-amm-devnet.vercel.app/api/faucet";
 
-const conn = new Connection(process.env.SOLANA_RPC_URL || "https://api.devnet.solana.com", "confirmed");
+// Built on first use: at build time server secrets are placeholders, so nothing connects on import.
+let connection: Connection | null = null;
+const conn = () => (connection ??= new Connection(process.env.SOLANA_RPC_URL || "https://api.devnet.solana.com", "confirmed"));
 let client: Client | null = null;
-export const pm = () => (client ??= PmAmmClient.readOnly(conn, PMAMM_PROGRAM, PMAMM_USDC));
+export const pm = () => (client ??= PmAmmClient.readOnly(conn(), PMAMM_PROGRAM, PMAMM_USDC));
 
 const nameOf = (m: MarketAccount) => Buffer.from(m.name).toString("utf8").replace(/\0+$/, "");
 const fixtureOf = (m: MarketAccount) => Number(/^#(\d+) /.exec(nameOf(m))?.[1] ?? 0);
@@ -47,7 +49,7 @@ const raw = (n: number) => Math.round(n * 1e6);
 const ui = (n: number | bigint) => Number(n) / 1e6;
 
 async function tokenBalance(owner: PublicKey, mint: PublicKey): Promise<number> {
-  const r = await conn.getTokenAccountBalance(getAssociatedTokenAddressSync(mint, owner)).catch(() => null);
+  const r = await conn().getTokenAccountBalance(getAssociatedTokenAddressSync(mint, owner)).catch(() => null);
   return r ? Number(r.value.uiAmount ?? 0) : 0;
 }
 
