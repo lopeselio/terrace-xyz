@@ -51,6 +51,11 @@ export async function questions(opts: { kind?: number; states?: number[] } = {})
   return out;
 }
 
+export async function question(address: PublicKey): Promise<Question | null> {
+  const info = await connection.getAccountInfo(address);
+  return info && info.owner.equals(RESOLVER_ID) ? decodeQuestion(new Uint8Array(info.data)) : null;
+}
+
 export async function existing(addresses: PublicKey[]): Promise<boolean[]> {
   const out: boolean[] = [];
   for (let i = 0; i < addresses.length; i += 100) {
