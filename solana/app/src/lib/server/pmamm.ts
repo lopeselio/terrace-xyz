@@ -65,6 +65,9 @@ export type PmView = {
   /** Fan's holdings, when ?user= is given. */
   me?: { usdc: number; yes: number; no: number; value: number };
   history?: { t: number; p: number }[];
+  /** From the Envio indexer, newest first (empty when it isn't configured). */
+  trades?: Trade[];
+  volume?: number;
 };
 
 export async function viewMarket(row: Row, user?: PublicKey): Promise<PmView> {
@@ -149,4 +152,29 @@ export async function priceHistory(market: string): Promise<{ t: number; p: numb
   const t = await ensureTable("pmprices");
   const rows = await listAll<{ price: number }>(t, `PartitionKey eq '${market}'`);
   return rows.map((r) => ({ t: Number(r.rowKey), p: Number(r.price) })).sort((a, b) => a.t - b.t);
+}
+
+/*
+ * Trades from the Envio HyperIndex indexer (solana/indexer): every swap with its exact USDC and share
+ * legs, decoded from HyperSync. SOLANA_INDEXER_URL is its GraphQL endpoint.
+ */
+export type Trade = { trader: string; side: "yes" | "no"; buy: boolean; usdc: number; shares: number; time: number; signature: string };
+
+export async function marketTrades(market: string): Promise<{ trades: Trade[]; volume: number } | null> {
+  const url = process.env.SOLANA_INDEXER_URL;
+  if (!url || !/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(market)) return null;
+  const query = `{ PmTrade(where: { market: { _eq: "${market}" } }, order_by: { time: desc }, limit: 200) { trader side buy usdc shares time signature } PmMarket_by_pk(id: "${market}") { volume } }`;
+  try {
+    const headers: Record<string, string> = { "content-type": "application/json" };
+    if (process.env.SOLANA_INDEXER_SECRET) headers["x-hasura-admin-secret"] = process.env.SOLANA_INDEXER_SECRET;
+    const r = await fetch(url, { method: "POST", headers, body: JSON.stringify({ query }), signal: AbortSignal.timeout(5000), cache: "no-store" });
+    const j = (await r.json()) as { data?: { PmTrade: (Omit<Trade, "usdc" | "shares"> & { usdc: string; shares: string })[]; PmMarket_by_pk: { volume: string } | null } };
+    if (!j.data) return null;
+    return {
+      trades: j.data.PmTrade.map((t) => ({ ...t, usdc: Number(t.usdc) / 1e6, shares: Number(t.shares) / 1e6 })),
+      volume: Number(j.data.PmMarket_by_pk?.volume ?? 0) / 1e6,
+    };
+  } catch {
+    return null;
+  }
 }

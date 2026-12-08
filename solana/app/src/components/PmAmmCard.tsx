@@ -3,8 +3,8 @@ import { useCallback, useEffect, useState } from "react";
 import { PublicKey, TransactionInstruction } from "@solana/web3.js";
 import { useAccount } from "@/lib/account";
 import { showError } from "@/lib/errors";
-import type { PmView } from "@/lib/server/pmamm";
-import { Badge, SectionHead } from "./ui";
+import type { PmView, Trade } from "@/lib/server/pmamm";
+import { ago, Badge, SectionHead } from "./ui";
 
 /*
  * Live price on the PREDICT pm-AMM: one "<home> win?" market per big match, traded in test USDC on
@@ -99,7 +99,7 @@ export function PmAmmCard({ fixtureId, home }: { fixtureId: number; home: string
           <b style={{ fontSize: 15 }}>{v.title}</b>
           <span className="umeta">{v.resolved ? `Settled ${v.winner === "yes" ? "YES" : "NO"}` : left(v.secondsLeft)}</span>
         </div>
-        <PriceChart history={v.history ?? []} now={v.price} />
+        <PriceChart history={v.history ?? []} now={v.price} trades={v.trades ?? []} volume={v.volume} />
         <div className="row" style={{ gap: 8, marginTop: 10 }}>
           <button className="odd" disabled={!open || !!busy || !address} onClick={() => trade("buy", "yes", amount)} style={{ flex: 1 }}>
             <span className="umeta">YES · {home} win</span>
@@ -118,6 +118,7 @@ export function PmAmmCard({ fixtureId, home }: { fixtureId: number; home: string
             <span className="umeta" style={{ marginLeft: "auto" }}>{busy?.startsWith("buy") ? "Trading…" : `Tap a side to buy $${amount}`}</span>
           </div>
         )}
+        {!!v.trades?.length && <LiveFlow trades={v.trades} me={address} />}
         {err && <div className="umeta" role="alert" style={{ color: "var(--red-ink)", marginTop: 8 }}>{err}</div>}
         {me && (
           <div style={{ marginTop: 12, borderTop: "1px solid var(--line, #2a2f3a)", paddingTop: 10 }}>
@@ -157,7 +158,7 @@ const RANGES = { "1H": 3600, "6H": 6 * 3600, "24H": 86_400, ALL: Infinity } as c
 type Range = keyof typeof RANGES;
 
 /** YES and NO price over time: a step line (the price only moves on a trade), drawn in plain SVG. */
-function PriceChart({ history, now }: { history: { t: number; p: number }[]; now: number }) {
+function PriceChart({ history, now, trades, volume }: { history: { t: number; p: number }[]; now: number; trades: Trade[]; volume?: number }) {
   const [range, setRange] = useState<Range>("ALL");
   const W = 320, H = 120, PAD = 4;
   const end = Math.floor(Date.now() / 1000);
@@ -175,12 +176,15 @@ function PriceChart({ history, now }: { history: { t: number; p: number }[]; now
     pts.map((h, i) => (i === 0 ? `M${x(h.t).toFixed(1)},${y(f(h.p)).toFixed(1)}` : `H${x(h.t).toFixed(1)}V${y(f(h.p)).toFixed(1)}`)).join("");
   const yes = path((p) => p);
   const no = path((p) => 1 - p);
-  const trades = Math.max(history.length - 1, 0);
+  const moves = trades.length || Math.max(history.length - 1, 0);
+  // Volume bars along the bottom, one per trade in view, height by its USDC leg.
+  const inView = trades.filter((t) => t.time >= start);
+  const maxUsdc = Math.max(...inView.map((t) => t.usdc), 1);
   return (
     <div style={{ marginTop: 10 }}>
       <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
         <span className="umeta">
-          <b style={{ color: "var(--green)" }}>Yes {cents(now)}</b> · <b style={{ color: "var(--red, #e5484d)" }}>No {cents(1 - now)}</b> · {trades ? `${trades} move${trades > 1 ? "s" : ""}` : "no trades yet"}
+          <b style={{ color: "var(--green)" }}>Yes {cents(now)}</b> · <b style={{ color: "var(--red, #e5484d)" }}>No {cents(1 - now)}</b> · {moves ? `${moves} trade${moves > 1 ? "s" : ""}` : "no trades yet"}{volume ? ` · $${volume.toFixed(0)} traded` : ""}
         </span>
         <span className="row" style={{ gap: 4 }}>
           {(Object.keys(RANGES) as Range[]).map((r) => (
@@ -195,9 +199,37 @@ function PriceChart({ history, now }: { history: { t: number; p: number }[]; now
         <path d={`${yes}V${H}H${x(pts[0].t)}Z`} fill="var(--green)" fillOpacity={0.1} />
         <path d={no} fill="none" stroke="var(--red, #e5484d)" strokeWidth={2} vectorEffect="non-scaling-stroke" />
         <path d={yes} fill="none" stroke="var(--green)" strokeWidth={2} vectorEffect="non-scaling-stroke" />
+        {inView.map((t) => (
+          <rect key={t.signature} x={x(t.time) - 1.5} y={H - 2 - (t.usdc / maxUsdc) * 22} width={3} height={(t.usdc / maxUsdc) * 22} fill={t.side === "yes" ? "var(--green)" : "var(--red, #e5484d)"} fillOpacity={0.55} />
+        ))}
         <circle cx={x(end)} cy={y(now)} r={3.5} fill="var(--green)" />
         <circle cx={x(end)} cy={y(1 - now)} r={3.5} fill="var(--red, #e5484d)" />
       </svg>
+    </div>
+  );
+}
+
+/** The last few trades, as they land (indexed by Envio from Solana). */
+function LiveFlow({ trades, me }: { trades: Trade[]; me: string | null }) {
+  return (
+    <div style={{ marginTop: 10 }}>
+      <div className="umeta" style={{ marginBottom: 4 }}>Live flow · indexed by Envio</div>
+      {trades.slice(0, 5).map((t) => (
+        <a
+          key={t.signature}
+          href={`https://explorer.solana.com/tx/${t.signature}?cluster=devnet`}
+          target="_blank"
+          rel="noreferrer"
+          className="row"
+          style={{ justifyContent: "space-between", fontSize: 13, padding: "3px 0", color: "inherit", textDecoration: "none" }}
+        >
+          <span>
+            <b style={{ color: t.side === "yes" ? "var(--green)" : "var(--red, #e5484d)" }}>{t.buy ? "Bought" : "Sold"} {t.side.toUpperCase()}</b>{" "}
+            <span className="umeta">{t.trader === me ? "you" : `${t.trader.slice(0, 4)}…${t.trader.slice(-4)}`}</span>
+          </span>
+          <span className="umeta">${t.usdc.toFixed(2)} · {t.shares.toFixed(1)} sh · {ago(t.time)}</span>
+        </a>
+      ))}
     </div>
   );
 }

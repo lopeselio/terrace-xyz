@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { PublicKey } from "@solana/web3.js";
-import { marketForFixture, priceHistory, terraceMarkets, viewMarket } from "@/lib/server/pmamm";
+import { marketForFixture, marketTrades, priceHistory, terraceMarkets, viewMarket } from "@/lib/server/pmamm";
 
 export const runtime = "nodejs";
 
@@ -22,8 +22,14 @@ export async function GET(req: Request) {
     if (fixture) {
       const row = await marketForFixture(fixture);
       if (!row) return NextResponse.json(null);
-      const [view, history] = await Promise.all([viewMarket(row, user), q.get("history") ? priceHistory(row.address.toBase58()) : Promise.resolve(undefined)]);
-      return NextResponse.json({ ...view, history }, { headers: { "Cache-Control": "no-store" } });
+      const market = row.address.toBase58();
+      const withHistory = !!q.get("history");
+      const [view, history, flow] = await Promise.all([
+        viewMarket(row, user),
+        withHistory ? priceHistory(market) : Promise.resolve(undefined),
+        withHistory ? marketTrades(market) : Promise.resolve(null),
+      ]);
+      return NextResponse.json({ ...view, history, trades: flow?.trades, volume: flow?.volume }, { headers: { "Cache-Control": "no-store" } });
     }
     const rows = await terraceMarkets();
     const views = await Promise.all(rows.map((r) => viewMarket(r)));
