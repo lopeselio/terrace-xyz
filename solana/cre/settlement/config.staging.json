@@ -1,0 +1,19 @@
+{
+  "schedule": "0 */5 * * * *",
+  "chainSelector": "16423721717087811551",
+  "resolverProgramId": "Fwtgo5pu1frt6Yac2NmQTD3BtQcJVZ3PSUFaxDXLM7ja",
+  "forwarderProgramId": "7kuEAA3mSC1Tz8gQjnvH7bKFda9xSPRRin9SZbH49cNK",
+  "forwarderState": "5Tipz3yhTBdVsDbaBxZkrp7Gjf3brGq5SKkxReefPMP7",
+  "resultsSource": "recorded",
+  "resultsApiBaseUrl": "https://v3.football.api-sports.io",
+  "fixtureIds": [
+    1208021
+  ],
+  "assumeOpen": true,
+  "treasuryFallback": "HDDYb8NAzwMVuobJJD4UCYzeFNgSawJ2vJhPMfFLBiLB",
+  "maxFixturesPerRun": 20,
+  "idsPerRequest": 4,
+  "maxWritesPerRun": 5,
+  "computeUnitLimit": 300000,
+  "scanOnChain": false
+}
