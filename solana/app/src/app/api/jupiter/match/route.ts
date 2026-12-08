@@ -31,6 +31,7 @@ const withTimeout = <T,>(p: Promise<T>, ms: number) =>
 async function worldFor(f: Fixture) {
   const all = await getWorldMarkets({ category: "football", limit: 200, priced: 0 });
   const hits = matchWorldMarkets(all, f).slice(0, 6);
+  if (hits.every((m) => m.priceSource === "quote")) return hits; // World's API already priced them
   const priced = await Promise.all(hits.map((m) => getWorldMarket(m.id).then((p) => (p ? { ...p, side: m.side } : m)).catch(() => m)));
   return priced;
 }

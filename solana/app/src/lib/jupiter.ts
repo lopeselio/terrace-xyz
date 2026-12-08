@@ -588,6 +588,11 @@ export function matchWorldMarkets(markets: WorldMarket[], f: Fixture): (WorldMar
     // Only "Will <club> win?" (a match result). Outrights ("…win the Premier League?") don't count.
     const name = /^Will\s+(.+?)\s+win\??$/i.exec(m.title.trim())?.[1];
     if (!name) continue;
+    // With World's API we know the event: both clubs must be in it, so another game's market can't attach.
+    if (m.eventTitle) {
+      const [a, b] = m.eventTitle.split(/\s+vs\.?\s+/i);
+      if (!a || !b || !((sameTeam(a, f.home) && sameTeam(b, f.away)) || (sameTeam(a, f.away) && sameTeam(b, f.home)))) continue;
+    }
     if (sameTeam(name, f.home)) out.push({ ...m, side: "home" });
     else if (sameTeam(name, f.away)) out.push({ ...m, side: "away" });
   }
