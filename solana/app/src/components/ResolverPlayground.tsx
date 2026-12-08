@@ -114,7 +114,8 @@ export function ResolverPlayground() {
               <div key={q.address} className="card rv-q">
                 <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
                   <Badge tone={TONE[q.state] ?? "open"}>{q.stateName}</Badge>
-                  {q.cre && <Badge tone="chainlink">Chainlink CRE voted</Badge>}
+                  {/* A fragment, not a string: Badge rewrites "Chainlink" in plain-string labels, and this one is really CRE. */}
+                  {q.cre && <Badge tone="chainlink"><>Chainlink CRE voted</></Badge>}
                   <span className="umeta">{q.kindName}{q.round ? ` · round ${q.round + 1}` : ""}</span>
                   <a className="umeta rv-link" href={explorer(q.address, "address")} target="_blank" rel="noreferrer">Account <Icon name="share" size={11} /></a>
                 </div>
