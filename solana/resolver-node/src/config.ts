@@ -9,6 +9,8 @@
  *   ANTHROPIC_API_KEY / GEMINI_API_KEY
  *   REVEAL_SECRET_KEY  X25519 secret (hex) that opens sealed bets and picks
  *   REVEAL_AUTHORITY   which key signs `reveal` (index into REPORTER_KEYS, default 0)
+ *   CRE_GRACE_HOURS    match results: only the first reporter votes until this long after kickoff, so the
+ *                      Chainlink CRE workflow casts the other vote of the quorum (default 0: off)
  */
 import { existsSync, readFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
@@ -68,6 +70,7 @@ export const MAX_NEW_FIXTURES = Number(env.MAX_NEW_FIXTURES ?? 40);
 export const CREATE_STANDARD_MARKETS = (env.CREATE_STANDARD_MARKETS ?? "1") !== "0";
 /** Postponed / abandoned matches with no result this long after kickoff are voided (as the Monad oracle did). */
 export const VOID_AFTER_S = Number(env.VOID_AFTER_HOURS ?? 72) * 3600;
+export const CRE_GRACE_S = Number(env.CRE_GRACE_HOURS ?? 0) * 3600;
 
 function deployments(): Record<string, string> {
   const p = join(SOLANA_DIR, "deployments", "devnet.json");

@@ -10,7 +10,7 @@ import {
 } from "@terrace/resolver-sdk";
 import { askVerdict, type Verdict } from "../ai";
 import { allFixtures, existing, nowS, questions, resolverConfig, send, shortErr, type Located } from "../chain";
-import { DAYS_AHEAD, judge, LEAGUES, log, MAX_NEW_FIXTURES, reporters, RESOLVER_ID, short, VOID_AFTER_S } from "../config";
+import { CRE_GRACE_S, DAYS_AHEAD, judge, LEAGUES, log, MAX_NEW_FIXTURES, reporters, RESOLVER_ID, short, VOID_AFTER_S } from "../config";
 import { CALLED_OFF, FINISHED, dayFixtures, fixtureDetails, ON_HOLD, regulationScore, type ApiFixture } from "../football";
 import { evaluate, evidence, matchOver, parseRule } from "../rules";
 import { afterNewFixtures } from "./game";
@@ -32,7 +32,9 @@ export async function voteAll(job: string, q: Located<Question>, outcome: bigint
   const { cfg, mine } = await activeReporters();
   let agreeing = q.account.votes.filter((v) => v.outcome === outcome && cfg.reporters.some((k) => k.equals(v.reporter))).length;
   const disputer = q.account.disputer.equals(PublicKey.default) ? cfg.treasury : q.account.disputer;
-  for (const r of mine) {
+  // Match results: leave the second vote to Chainlink CRE for a while; the rest of our keys are the fallback.
+  const creTurn = q.account.kind === KIND.FIXTURE && Date.now() / 1000 < Number(q.account.notBefore) + CRE_GRACE_S;
+  for (const r of creTurn ? mine.slice(0, 1) : mine) {
     if (agreeing >= cfg.quorum) break;
     if (q.account.votes.some((v) => v.reporter.equals(r.publicKey) && v.outcome === outcome)) continue;
     try {
