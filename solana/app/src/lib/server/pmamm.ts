@@ -161,7 +161,7 @@ export async function priceHistory(market: string): Promise<{ t: number; p: numb
 export type Trade = { trader: string; side: "yes" | "no"; buy: boolean; usdc: number; shares: number; time: number; signature: string };
 
 export async function marketTrades(market: string): Promise<{ trades: Trade[]; volume: number } | null> {
-  const url = process.env.SOLANA_INDEXER_URL;
+  const url = process.env.SOLANA_INDEXER_URL?.trim().replace(/^"|"$/g, "");
   if (!url || !/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(market)) return null;
   const query = `{ PmTrade(where: { market: { _eq: "${market}" } }, order_by: { time: desc }, limit: 200) { trader side buy usdc shares time signature } PmMarket_by_pk(id: "${market}") { volume } }`;
   try {
@@ -169,12 +169,16 @@ export async function marketTrades(market: string): Promise<{ trades: Trade[]; v
     if (process.env.SOLANA_INDEXER_SECRET) headers["x-hasura-admin-secret"] = process.env.SOLANA_INDEXER_SECRET;
     const r = await fetch(url, { method: "POST", headers, body: JSON.stringify({ query }), signal: AbortSignal.timeout(5000), cache: "no-store" });
     const j = (await r.json()) as { data?: { PmTrade: (Omit<Trade, "usdc" | "shares"> & { usdc: string; shares: string })[]; PmMarket_by_pk: { volume: string } | null } };
-    if (!j.data) return null;
+    if (!j.data) {
+      console.warn("[indexer] no data", JSON.stringify(j).slice(0, 200));
+      return null;
+    }
     return {
       trades: j.data.PmTrade.map((t) => ({ ...t, usdc: Number(t.usdc) / 1e6, shares: Number(t.shares) / 1e6 })),
       volume: Number(j.data.PmMarket_by_pk?.volume ?? 0) / 1e6,
     };
-  } catch {
+  } catch (e) {
+    console.warn("[indexer] request failed", (e as Error).message);
     return null;
   }
 }
