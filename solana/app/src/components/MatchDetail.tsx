@@ -1,5 +1,6 @@
 "use client";
 import { ExternalMarkets } from "./ExternalMarkets";
+import { PmAmmCard } from "./PmAmmCard";
 import { useEffect, useState } from "react";
 import { Header, shareLink } from "./Header";
 import { MatchMarkets } from "./MatchMarkets";
@@ -92,6 +93,7 @@ export function MatchDetail({ m }: { m: DetailMatch }) {
       </div>
 
       {(tab === "result" || tab === "goals") && <MatchMarkets m={m} view={tab} open={open} />}
+      {tab === "result" && <PmAmmCard fixtureId={m.id} home={m.home.name} />}
       {tab === "result" && <ExternalMarkets fixture={{ home: m.home, away: m.away, kickoff: m.kickoff }} />}
       {tab === "takes" && (
         <div className="sec">
