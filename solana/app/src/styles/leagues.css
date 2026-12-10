@@ -89,3 +89,14 @@
 .lg-h2h-vs b { font-family: var(--cond); font-size: 26px; font-variant-numeric: tabular-nums; }
 .lg-h2h-vs .dash { color: var(--ink-4); }
 .lg-share-gw { margin-top: 10px; display: inline-flex; align-items: center; gap: 6px; }
+
+/* Banker, Late Switch and the weekly prize on the picks tab */
+.lg-pick { margin-bottom: 8px; }
+.lg-pick .lg-fixture { margin-bottom: 0; }
+.lg-pick.banker .lg-fixture { border-color: var(--amber); }
+.lg-pick-foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 6px 4px 0; flex-wrap: wrap; }
+.lg-pick-foot .umeta { flex: 1; min-width: 0; }
+.lg-banker { display: inline-flex; align-items: center; gap: 4px; font: inherit; font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line-soft); background: none; color: var(--ink-3); cursor: pointer; }
+.lg-banker.on { border-color: var(--amber); color: var(--amber); background: color-mix(in srgb, var(--amber) 12%, transparent); }
+.lg-prize { display: flex; align-items: center; gap: 10px; padding: 10px 12px; margin-bottom: 10px; color: var(--ink-2); }
+.lg-prize svg { color: var(--amber); flex: none; }

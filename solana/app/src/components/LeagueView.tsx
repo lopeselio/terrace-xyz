@@ -17,7 +17,7 @@ import { useAgents } from "@/lib/agents";
 import { query } from "@/lib/indexer";
 import {
   addGameweek, countMarketWins, DEFAULT_RULES, endSeason, executeProposal, featuredMarkets, finalizeGameweek, gameweekScoring, gameweekTable, getPick, hasEntered,
-  jokerOf, joinLeague, leagueCode, leagueRules, ordinal, ownSealedPicks, parseInvite, pendingMarketWins, playJoker, proposedRules, proposeRules, rememberCode,
+  chipsOf, joinLeague, leagueCode, leagueRules, ordinal, ownSealedPicks, parseInvite, pendingMarketWins, playJoker, proposedRules, proposeRules, rememberCode,
   rememberedCode, readLeague, featuredIdOf, proposeFeature, proposeGameweek, setRules, submitPicks, table, vote, type MarketWin, type Rules,
 } from "@/lib/leagues";
 import "@/styles/leagues.css";
@@ -70,6 +70,8 @@ export function LeagueView({ leagueId, code: codeFromLink, fresh }: { leagueId: 
   const [rules, setRulesState] = useState<Rules>(DEFAULT_RULES);
   const [scoring, setScoring] = useState({ exact: 3, result: 1 });
   const [joker, setJoker] = useState<bigint | null>(null);
+  const [switchGw, setSwitchGw] = useState(0); // the gameweek Late Switch was used on (0 = still have it)
+  const [banker, setBanker] = useState(0); // the fixture whose pick scores double
   const [draft, setDraft] = useState<Rules | null>(null); // house rules being edited
 
   const load = useCallback(async () => {
@@ -86,7 +88,11 @@ export function LeagueView({ leagueId, code: codeFromLink, fresh }: { leagueId: 
       if (cur && address) setEntered(await hasEntered(l.contestIds[n - 1], address));
       setRulesState(await leagueRules(id));
       if (cur) setScoring(await gameweekScoring(l.contestIds[n - 1]));
-      if (address) setJoker(await jokerOf(id, address));
+      if (address) {
+        const ch = await chipsOf(id, address);
+        setJoker(ch.jokerGw ? l.contestIds[ch.jokerGw - 1] ?? null : null);
+        setSwitchGw(ch.switchGw);
+      }
       pendingMarketWins(id, l.members, l.contests).then(setWins).catch(() => {});
       // Chat takes on this gameweek's matches, plus any take a vote is about, for "Feature a take".
       const props = await query<{ Proposal: Proposal[] }>(`query P($l: String!) { Proposal(where: { league_id: { _eq: $l } }, order_by: { deadline: desc }) { id proposer kind yes no status deadline payload } }`, { l: String(leagueId) });
@@ -129,11 +135,14 @@ export function LeagueView({ leagueId, code: codeFromLink, fresh }: { leagueId: 
         .then((own) => {
           if (!own) return;
           setSealedOwn(true);
+          if (own.banker) setBanker((b) => b || own.banker!);
           setPicks((old) => (Object.keys(old).length ? old : Object.fromEntries(cur.fixtureIds.map((f, i) => [f.toString(), [own.home[i] ?? 0, own.away[i] ?? 0] as [number, number]]))));
         })
         .catch(() => {});
       return;
     }
+    const mine = cur.picks.find((p) => p.user === address);
+    if (mine?.banker) setBanker((b) => b || mine.banker);
     Promise.all(cur.fixtureIds.map((f) => getPick(league.contestIds[n - 1], address, f)))
       .then((ps) => setPicks((old) => (Object.keys(old).length ? old : Object.fromEntries(ps.map((p, i) => [cur.fixtureIds[i].toString(), [p.home, p.away] as [number, number]])))))
       .catch(() => {});
@@ -176,7 +185,16 @@ export function LeagueView({ leagueId, code: codeFromLink, fresh }: { leagueId: 
   const gw = league.contests.length;
   const current = league.contests[gw - 1];
   const now = Date.now() / 1000;
-  const open = !!current && Number(current.lockTime) > now;
+  const open = !!current && Number(current.lockTime) > now; // before the first kick-off
+  // Open leagues lock match by match; one started pick can change in its first 15 minutes (Late Switch).
+  const LATE_SWITCH = 15 * 60;
+  const kickoffOf = (f: number) => byId.get(f)?.kickoff ?? Number(current?.lockTime ?? 0);
+  const mine = current?.picks.find((p) => p.user === me);
+  const switchLeft = !switchGw && !mine?.switched;
+  const editable = (f: number) =>
+    !!current && !current.finalized && (current.sealed_ ? open : kickoffOf(f) > now || (!!mine && switchLeft && now < kickoffOf(f) + LATE_SWITCH));
+  const pickOpen = !!current && current.fixtureIds.some((f) => editable(Number(f)));
+  const bankerLocked = !!banker && kickoffOf(banker) <= now;
   const hidden = !!current && current.sealed_ && !current.finalized;
   // While the gameweek is being played: points as they stand, and where that moves everyone.
   const liveGw = current && !hidden && !current.finalized && gameweekLive(current.fixtureIds, current.picks, byId) ? liveGameweek(league.members, current.picks, byId) : null;
@@ -222,7 +240,7 @@ export function LeagueView({ leagueId, code: codeFromLink, fresh }: { leagueId: 
   const nextVote = proposals.filter((p) => p.status === 0 && Number(p.deadline) > now).sort((a, b) => Number(a.deadline) - Number(b.deadline))[0];
   const clocks: { key: string; label: string; to: number; note: string; go: Tab }[] = [];
   if (current && !current.finalized) {
-    if (open) clocks.push({ key: "lock", label: entered ? "Picks lock" : `Seal your gameweek ${gw} picks`, to: Number(current.lockTime), note: entered ? "You're in. You can still change them." : "Locks at the first kick-off", go: "picks" });
+    if (open) clocks.push({ key: "lock", label: entered ? (current.sealed_ ? "Picks lock" : "First match locks") : `Seal your gameweek ${gw} picks`, to: Number(current.lockTime), note: entered ? "You're in. You can still change them." : "Locks at the first kick-off", go: "picks" });
     else if (lastKickoff + FULL_TIME > now) clocks.push({ key: "end", label: `Gameweek ${gw} ends`, to: lastKickoff + FULL_TIME, note: "Around the last final whistle", go: "table" });
   }
   if (nextVote) clocks.push({ key: "vote", label: ["Vote on the next gameweek", "Vote on a featured take", "Vote on the house rules"][nextVote.kind] ?? "Vote", to: Number(nextVote.deadline), note: "Voting closes", go: "run" });
@@ -536,12 +554,22 @@ export function LeagueView({ leagueId, code: codeFromLink, fresh }: { leagueId: 
               <div className="sec-hd">
                 <h3>Gameweek {gw} picks</h3>
                 <span style={{ marginLeft: "auto" }}>
-                  {entered ? <Badge tone="won" icon="check">{current.sealed_ ? "Sealed in" : "Picks in"}</Badge> : open ? <Badge tone="flash" icon="clock">Locks at kick-off</Badge> : <Badge tone="settled">Locked</Badge>}
+                  {entered ? <Badge tone="won" icon="check">{current.sealed_ ? "Sealed in" : "Picks in"}</Badge> : pickOpen ? <Badge tone="flash" icon="clock">{current.sealed_ ? "Locks at kick-off" : "Each match locks at kick-off"}</Badge> : <Badge tone="settled">Locked</Badge>}
                 </span>
               </div>
               <div className="umeta" style={{ marginTop: -4, marginBottom: 10 }}>
-                Exact score {scoring.exact} pts, right result {scoring.result ? `${scoring.result} pt${scoring.result > 1 ? "s" : ""}` : "nothing"}.{jokerHere ? " Your joker doubles this gameweek." : ""}{current.sealed_ ? " Picks stay hidden until the final whistle, then the Terrace Resolver reveals them, so nobody can copy." : ""}
+                Exact score {scoring.exact} pts, right result {scoring.result ? `${scoring.result} pt${scoring.result > 1 ? "s" : ""}` : "nothing"}. Your banker scores double.{jokerHere ? " Your joker doubles this gameweek." : ""}{current.sealed_ ? " Picks stay hidden until the final whistle, then the Terrace Resolver reveals them, so nobody can copy." : ""}
               </div>
+              {current.prize > 0n && (
+                <div className="card lg-prize">
+                  <Icon name="crown" size={16} />
+                  <span>
+                    {current.paid
+                      ? `This gameweek's ${money(current.prize)} prize has been paid to the top scorer.`
+                      : `Top scorer this gameweek takes ${money(current.prize)} from the pot. A tie splits it.`}
+                  </span>
+                </div>
+              )}
               {rules.jokers && member && (
                 <div className="card lg-joker">
                   <Icon name="bolt" size={16} />
@@ -552,7 +580,7 @@ export function LeagueView({ leagueId, code: codeFromLink, fresh }: { leagueId: 
                     </div>
                   </div>
                   {open && !jokerHere && !jokerSpent && (
-                    <button className="btn-out" disabled={!!busy} onClick={() => run("joker", () => playJoker(send, league.contestIds[gw - 1]))}>
+                    <button className="btn-out" disabled={!!busy} onClick={() => run("joker", () => playJoker(send, league.contestIds[gw - 1], me!))}>
                       {busy === "joker" ? "Playing…" : jokerGw ? "Move it here" : "Play it"}
                     </button>
                   )}
@@ -569,10 +597,14 @@ export function LeagueView({ leagueId, code: codeFromLink, fresh }: { leagueId: 
                 const key = f.toString();
                 const [h, a] = picks[key] ?? [1, 1];
                 const started = m && m.goals.home !== null;
+                const can = member && editable(Number(f));
+                const kicked = kickoffOf(Number(f)) <= now;
+                const isBanker = banker === Number(f);
                 return (
-                  <div key={key} className="card lg-fixture">
+                  <div key={key} className={`lg-pick${isBanker ? " banker" : ""}`}>
+                  <div className="card lg-fixture">
                     <div className="side"><Crest logo={m?.home.logo} name={m?.home.name ?? "Home"} /><span>{m?.home.name ?? `Match ${key}`}</span></div>
-                    {open && member ? (
+                    {can ? (
                       <ScorePicker home={h} away={a} homeTeam={m?.home.name ?? ""} awayTeam={m?.away.name ?? ""} onChange={(nh, na) => setPicks({ ...picks, [key]: [nh, na] })} />
                     ) : (
                       <div className="res">
@@ -583,9 +615,22 @@ export function LeagueView({ leagueId, code: codeFromLink, fresh }: { leagueId: 
                     )}
                     <div className="side"><Crest logo={m?.away.logo} name={m?.away.name ?? "Away"} /><span>{m?.away.name ?? ""}</span></div>
                   </div>
+                  {member && (can || isBanker) && (
+                    <div className="lg-pick-foot">
+                      {can && kicked && <span className="umeta">Late Switch: change this one up to 15 minutes in. Once a season.</span>}
+                      {can && !kicked && !bankerLocked ? (
+                        <button type="button" className={`lg-banker${isBanker ? " on" : ""}`} onClick={() => setBanker(isBanker ? 0 : Number(f))}>
+                          <Icon name="bolt" size={12} /> {isBanker ? "Banker: scores double" : "Make it my banker"}
+                        </button>
+                      ) : isBanker ? (
+                        <span className="lg-banker on"><Icon name="bolt" size={12} /> Banker: scores double</span>
+                      ) : null}
+                    </div>
+                  )}
+                  </div>
                 );
               })}
-              {open && member && keys && (
+              {pickOpen && member && keys && (
                 <button
                   className={`cta${current.sealed_ ? " cta-violet" : ""}`}
                   style={{ marginTop: 12 }}
@@ -596,6 +641,7 @@ export function LeagueView({ leagueId, code: codeFromLink, fresh }: { leagueId: 
                         send, keys, league.contestIds[gw - 1], current.sealed_,
                         current.fixtureIds.map((f) => (picks[f.toString()] ?? [1, 1])[0]),
                         current.fixtureIds.map((f) => (picks[f.toString()] ?? [1, 1])[1]),
+                        banker,
                       ),
                     )
                   }
@@ -604,9 +650,9 @@ export function LeagueView({ leagueId, code: codeFromLink, fresh }: { leagueId: 
                   {busy === "picks" ? "Locking in…" : current.sealed_ ? (entered ? "Re-seal my picks" : "Seal my picks") : entered ? "Update my picks" : "Lock in my picks"}
                 </button>
               )}
-              {open && !member && status === "ready" && <div className="umeta" style={{ marginTop: 10 }}>Join the league on the Table tab to make picks.</div>}
+              {pickOpen && !member && status === "ready" && <div className="umeta" style={{ marginTop: 10 }}>Join the league on the Table tab to make picks.</div>}
               {status !== "ready" && <SignIn reason="Sign in to make your picks." />}
-              {!open && !current.finalized && (
+              {!pickOpen && !current.finalized && (
                 <div className="umeta" style={{ marginTop: 10 }}>{allPlayed ? "All played. Add up the gameweek on the Table tab." : "Picks are locked. Points land as the matches finish."}</div>
               )}
             </>
