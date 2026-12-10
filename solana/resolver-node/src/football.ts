@@ -30,9 +30,13 @@ export const dayFixtures = (day: Date) => get(`/fixtures?date=${isoDate(day)}`);
 export const leagueFixtures = (league: number, season: number, from: Date, to: Date) =>
   get(`/fixtures?league=${league}&season=${season}&from=${isoDate(from)}&to=${isoDate(to)}`);
 
-/** Full detail (events, lineups, statistics, players) for up to 20 matches per request, cached for one pass. */
+/**
+ * Full detail (events, lineups, statistics, players) for up to 20 matches per request. Cached a little
+ * under two minutes, so the results (every 2 min) and questions (every 1 min) jobs share one fetch
+ * instead of each fetching every time: the quota is shared with the apps and the Monad runners.
+ */
 const cache = new Map<number, { at: number; f: ApiFixture | null }>();
-const TTL = 45_000;
+const TTL = 110_000;
 
 export async function fixtureDetails(ids: number[]): Promise<Map<number, ApiFixture | null>> {
   const out = new Map<number, ApiFixture | null>();
