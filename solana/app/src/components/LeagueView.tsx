@@ -244,6 +244,12 @@ export function LeagueView({ leagueId, code: codeFromLink, fresh }: { leagueId: 
     const c = await shareLink(league!.name, `Join my league "${league!.name}" on Terrace${code ? ` (code ${leagueCode(leagueId, code)})` : ""}.`, invite);
     if (c) flashCopied();
   }
+  async function shareGameweek() {
+    const mine = (liveGw ?? gwRows)?.find((r) => isMe(r.member))?.points ?? 0;
+    const url = `${window.location.origin}/l/${leagueId}?gw=${gw}&fan=${me}`;
+    const c = await shareLink(`My gameweek ${gw}`, `${mine} pts in gameweek ${gw} of ${league!.name}${liveGw ? " so far" : ""}. Beat that.`, url);
+    if (c) flashCopied();
+  }
   function flashCopied() {
     setCopied(true);
     setTimeout(() => setCopied(false), 1600);
@@ -442,6 +448,11 @@ export function LeagueView({ leagueId, code: codeFromLink, fresh }: { leagueId: 
               </div>
               {liveGw && <div className="umeta lg-live-note">Points if every match ended now. They&apos;re final once the games finish.</div>}
               {board(liveGw ?? gwRows, hidden, "GW pts")}
+              {member && !hidden && (liveGw || current.finalized) && (
+                <button className="btn-out lg-share-gw" onClick={shareGameweek}>
+                  <Icon name="share" size={15} /> {copied ? "Link copied" : "Share my gameweek"}
+                </button>
+              )}
               {!current.finalized && allPlayed && (
                 <button className="cta cta-sm" style={{ marginTop: 10 }} disabled={!!busy} onClick={() => run("final", () => finalizeGameweek(send, league.contestIds[gw - 1]))}>
                   {busy === "final" ? "Adding up…" : "Add up the gameweek"}

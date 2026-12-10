@@ -88,3 +88,4 @@
 .lg-h2h-vs .nm.away { text-align: right; }
 .lg-h2h-vs b { font-family: var(--cond); font-size: 26px; font-variant-numeric: tabular-nums; }
 .lg-h2h-vs .dash { color: var(--ink-4); }
+.lg-share-gw { margin-top: 10px; display: inline-flex; align-items: center; gap: 6px; }
