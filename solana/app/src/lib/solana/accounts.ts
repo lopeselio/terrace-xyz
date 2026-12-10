@@ -51,8 +51,11 @@ export type ParlayAcc = { address: string; id: number; owner: string; week: numb
 export type PotAcc = { address: string; week: number; totalStake: bigint; winningStake: bigint; graded: number; parlayCount: number; closed: boolean };
 export type LeagueAcc = { address: string; id: number; owner: string; name: string; private: boolean; codeHash: Uint8Array; entryFee: bigint; gameweek: number; members: number; pot: bigint; sealed: boolean; seasonEnd: number; proposals: number; ended: boolean; champion: string };
 export type MemberAcc = { address: string; league: string; user: string; points: number; exact: number; results: number; joinedAt: number };
-export type GameweekAcc = { address: string; league: string; gw: number; fixtures: number[]; locksAt: number };
-export type PicksAcc = { address: string; league: string; gw: number; user: string; preds: { fixture: number; home: number; away: number }[]; sealed: boolean; scored: boolean; points: number };
+export type GameweekAcc = { address: string; league: string; gw: number; fixtures: number[]; locksAt: number; prize: bigint; entries: number; scored: number; paid: boolean };
+export type PicksAcc = { address: string; league: string; gw: number; user: string; preds: { fixture: number; home: number; away: number }[]; sealed: boolean; scored: boolean; points: number; banker: number; joker: boolean; switched: boolean };
+/** A member's once-a-season chips in a league: the gameweek each was played on (0 = unused). */
+export type ChipsAcc = { address: string; league: string; user: string; jokerGw: number; switchGw: number };
+export type ShieldPassAcc = { address: string; user: string; used: boolean; lastWeek: number };
 export type ProposalAcc = { address: string; league: string; n: number; proposer: string; kind: number; payload: Uint8Array; yes: number; no: number; endsAt: number; passed: boolean; executed: boolean };
 export type ClaimAcc = { address: string; user: string; total: bigint };
 
@@ -73,6 +76,10 @@ export type Chain = {
   picks: PicksAcc[];
   proposals: ProposalAcc[];
   claims: ClaimAcc[];
+  chips: ChipsAcc[];
+  /** Parlay addresses that are shielded. */
+  shields: string[];
+  shieldPasses: ShieldPassAcc[];
 };
 
 export const toQuestion = (address: string, r: Raw): QuestionAcc => ({
@@ -214,7 +221,10 @@ function convert(name: string, address: string, raw: Raw, out: Chain) {
     case "member":
       return out.members.push({ address, league: str(r, "league"), user: str(r, "user", "member"), points: num(r, "points"), exact: num(r, "exact"), results: num(r, "results"), joinedAt: num(r, "joinedAt") });
     case "gameweek":
-      return out.gameweeks.push({ address, league: str(r, "league"), gw: num(r, "gw", "gameweek"), fixtures: bigs(r, "fixtures").map(Number), locksAt: num(r, "locksAt") });
+      return out.gameweeks.push({
+        address, league: str(r, "league"), gw: num(r, "gw", "gameweek"), fixtures: bigs(r, "fixtures").map(Number), locksAt: num(r, "locksAt"),
+        prize: big(r, "prize"), entries: num(r, "entries"), scored: num(r, "scored"), paid: bool(r, "paid"),
+      });
     case "picks":
       return out.picks.push({
         address,
@@ -225,7 +235,16 @@ function convert(name: string, address: string, raw: Raw, out: Chain) {
         sealed: bytes(r, "commitment").some((x) => x !== 0),
         scored: bool(r, "scored"),
         points: num(r, "points"),
+        banker: num(r, "banker"),
+        joker: bool(r, "joker"),
+        switched: bool(r, "switched"),
       });
+    case "chips":
+      return out.chips.push({ address, league: str(r, "league"), user: str(r, "user"), jokerGw: num(r, "jokerGw"), switchGw: num(r, "switchGw") });
+    case "shield":
+      return out.shields.push(str(r, "parlay"));
+    case "shieldPass":
+      return out.shieldPasses.push({ address, user: str(r, "user"), used: bool(r, "used"), lastWeek: num(r, "lastWeek") });
     case "proposal":
       return out.proposals.push({ address, league: str(r, "league"), n: num(r, "n", "index"), proposer: str(r, "proposer"), kind: num(r, "kind"), payload: bytes(r, "payload"), yes: num(r, "yes"), no: num(r, "no"), endsAt: num(r, "endsAt"), passed: bool(r, "passed"), executed: bool(r, "executed") });
     case "faucetClaim":
@@ -235,7 +254,7 @@ function convert(name: string, address: string, raw: Raw, out: Chain) {
 
 export const emptyChain = (): Chain => ({
   at: Date.now(), game: null, resolverConfig: null, questions: [], fixtures: [], markets: [], positions: [], duels: [], parlays: [], pots: [],
-  leagues: [], members: [], gameweeks: [], picks: [], proposals: [], claims: [],
+  leagues: [], members: [], gameweeks: [], picks: [], proposals: [], claims: [], chips: [], shields: [], shieldPasses: [],
 });
 
 /** Every account of both programs (devnet scale: a few thousand at most), decoded. */

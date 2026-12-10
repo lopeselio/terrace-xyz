@@ -65,6 +65,11 @@ export const leaguePda = (id: bigint | number) => pda(TERRACE_PROGRAM_ID, "leagu
 export const memberPda = (league: PublicKey, user: PublicKey) => pda(TERRACE_PROGRAM_ID, "member", league, user);
 export const gameweekPda = (league: PublicKey, gw: number) => pda(TERRACE_PROGRAM_ID, "gw", league, u16le(gw));
 export const picksPda = (league: PublicKey, gw: number, user: PublicKey) => pda(TERRACE_PROGRAM_ID, "picks", league, u16le(gw), user);
+/** A member's once-a-season chips in a league (Joker, Late Switch). */
+export const chipsPda = (league: PublicKey, user: PublicKey) => pda(TERRACE_PROGRAM_ID, "chips", league, user);
+/** Marks a shielded acca; a fan's Shield allowance. */
+export const shieldPda = (parlay: PublicKey) => pda(TERRACE_PROGRAM_ID, "shield", parlay);
+export const shieldPassPda = (user: PublicKey) => pda(TERRACE_PROGRAM_ID, "shields", user);
 export const proposalPda = (league: PublicKey, n: number) => pda(TERRACE_PROGRAM_ID, "prop", league, u32le(n));
 export const ballotPda = (proposal: PublicKey, user: PublicKey) => pda(TERRACE_PROGRAM_ID, "pvote", proposal, user);
 

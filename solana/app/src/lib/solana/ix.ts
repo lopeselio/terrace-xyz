@@ -4,8 +4,8 @@ import { ASSOCIATED_TOKEN_PROGRAM_ID, createAssociatedTokenAccountIdempotentInst
 import { connection, USD_MINT_ENV } from "./config";
 import { readOne, ZERO_KEY, type DuelAcc, type GameAcc, type LeagueAcc, type MarketAcc, type ParlayAcc } from "./accounts";
 import {
-  ata, ballotPda, claimPda, duelPda, fixturePda, fixtureQuestionPda, gamePda, gameweekPda, leaguePda, marketPda, memberPda, mintAuthPda,
-  parlayPda, picksPda, positionPda, potPda, proposalPda, questionPda, resolverConfigPda, usdMintPda,
+  ata, ballotPda, chipsPda, claimPda, duelPda, fixturePda, fixtureQuestionPda, gamePda, gameweekPda, leaguePda, marketPda, memberPda, mintAuthPda,
+  parlayPda, picksPda, positionPda, shieldPassPda, shieldPda, potPda, proposalPda, questionPda, resolverConfigPda, usdMintPda,
 } from "./pda";
 import { resolverProgram, terraceProgram } from "./program";
 
@@ -153,11 +153,21 @@ export async function placeParlay(owner: PublicKey, o: { week: number; legs: { m
     .remainingAccounts(o.legs.map((l) => ro(l.market)))
     .instruction();
 }
+/** Shield an acca (before its first leg closes): it survives one wrong leg. Leg markets as remaining accounts. */
+export function shieldParlay(owner: PublicKey, parlayId: bigint | number, legs: PublicKey[]): Promise<TransactionInstruction> {
+  const parlay = parlayPda(parlayId);
+  return t()
+    .shieldParlay()
+    .accountsPartial({ parlay, shield: shieldPda(parlay), pass: shieldPassPda(owner), owner, systemProgram: SystemProgram.programId })
+    .remainingAccounts(legs.map(ro))
+    .instruction();
+}
 /** Permissionless: (market, question) per leg as remaining accounts. */
 export function gradeParlay(p: ParlayAcc, legQuestions: PublicKey[]): Promise<TransactionInstruction> {
+  const parlay = new PublicKey(p.address);
   return t()
     .gradeParlay()
-    .accountsPartial({ parlay: new PublicKey(p.address), pot: potPda(p.week) })
+    .accountsPartial({ parlay, pot: potPda(p.week), shield: shieldPda(parlay) })
     .remainingAccounts(p.legs.flatMap((l, i) => [ro(new PublicKey(l.market)), ro(legQuestions[i])]))
     .instruction();
 }
@@ -185,27 +195,32 @@ export function joinLeague(user: PublicKey, leagueId: number, code: string): Pro
     .accountsPartial({ league: l, member: memberPda(l, user), leagueVault: ata(usdMint(), l), userUsd: usdAta(user), user, tokenProgram: TOKEN_PROGRAM_ID, systemProgram: SystemProgram.programId })
     .instruction();
 }
-/** Owner, or anyone carrying a passed "next gameweek" proposal whose payload matches. */
-export function setGameweek(signer: PublicKey, leagueId: number, gw: number, locksAt: number, fixtures: number[], proposal: PublicKey | null = null): Promise<TransactionInstruction> {
+/** Owner, or anyone carrying a passed "next gameweek" proposal whose payload matches. `prize` comes out of the pot. */
+export function setGameweek(signer: PublicKey, leagueId: number, gw: number, locksAt: number, fixtures: number[], prize: bigint, proposal: PublicKey | null = null): Promise<TransactionInstruction> {
   const l = leaguePda(leagueId);
   return t()
-    .setGameweek(gw, bn(locksAt), fixtures.map(bn))
+    .setGameweek(gw, bn(locksAt), fixtures.map(bn), bn(prize))
     .accountsPartial({ league: l, gameweek: gameweekPda(l, gw), proposal, signer, systemProgram: SystemProgram.programId })
     .instruction();
 }
 const picksAccs = (user: PublicKey, leagueId: number, gw: number) => {
   const l = leaguePda(leagueId);
-  return { league: l, member: memberPda(l, user), gameweek: gameweekPda(l, gw), picks: picksPda(l, gw, user), user, systemProgram: SystemProgram.programId };
+  return { league: l, member: memberPda(l, user), gameweek: gameweekPda(l, gw), picks: picksPda(l, gw, user), chips: chipsPda(l, user), user, systemProgram: SystemProgram.programId };
 };
 export type Pred = { fixture: number; home: number; away: number };
-export const submitPicks = (user: PublicKey, leagueId: number, gw: number, preds: Pred[]): Promise<TransactionInstruction> =>
-  t().submitPicks(gw, preds.map((p) => ({ fixture: bn(p.fixture), home: p.home, away: p.away }))).accountsPartial(picksAccs(user, leagueId, gw)).instruction();
+/** Open picks, locked match by match: every gameweek fixture's resolver Fixture rides along (for kickoffs). */
+export const submitPicks = (user: PublicKey, leagueId: number, gw: number, preds: Pred[], banker: number, gwFixtures: number[]): Promise<TransactionInstruction> =>
+  t()
+    .submitPicks(gw, preds.map((p) => ({ fixture: bn(p.fixture), home: p.home, away: p.away })), bn(banker))
+    .accountsPartial(picksAccs(user, leagueId, gw))
+    .remainingAccounts(gwFixtures.map((f) => ro(fixturePda(f))))
+    .instruction();
 export const submitSealedPicks = (user: PublicKey, leagueId: number, gw: number, commitment: Uint8Array, ciphertext: Uint8Array): Promise<TransactionInstruction> =>
   t().submitSealedPicks(gw, Array.from(commitment), Buffer.from(ciphertext)).accountsPartial(picksAccs(user, leagueId, gw)).instruction();
-export function revealPicks(signer: PublicKey, user: PublicKey, leagueId: number, gw: number, preds: Pred[], salt: Uint8Array): Promise<TransactionInstruction> {
+export function revealPicks(signer: PublicKey, user: PublicKey, leagueId: number, gw: number, preds: Pred[], banker: number, salt: Uint8Array): Promise<TransactionInstruction> {
   const l = leaguePda(leagueId);
   return t()
-    .revealPicks(preds.map((p) => ({ fixture: bn(p.fixture), home: p.home, away: p.away })), Array.from(salt))
+    .revealPicks(preds.map((p) => ({ fixture: bn(p.fixture), home: p.home, away: p.away })), bn(banker), Array.from(salt))
     .accountsPartial({ game: gamePda(), gameweek: gameweekPda(l, gw), picks: picksPda(l, gw, user), signer })
     .instruction();
 }
@@ -214,8 +229,28 @@ export function scorePicks(leagueId: number, gw: number, member: PublicKey, pred
   const l = leaguePda(leagueId);
   return t()
     .scorePicks()
-    .accountsPartial({ picks: picksPda(l, gw, member), member: memberPda(l, member) })
+    .accountsPartial({ picks: picksPda(l, gw, member), gameweek: gameweekPda(l, gw), member: memberPda(l, member) })
     .remainingAccounts(predFixtures.map((f) => ro(fixtureQuestionPda(f))))
+    .instruction();
+}
+/** The Joker: double this gameweek (once a season), or take it back, before the first kickoff. */
+export function setJoker(user: PublicKey, leagueId: number, gw: number, on: boolean): Promise<TransactionInstruction> {
+  const l = leaguePda(leagueId);
+  return t()
+    .setJoker(gw, on)
+    .accountsPartial({ gameweek: gameweekPda(l, gw), picks: picksPda(l, gw, user), chips: chipsPda(l, user), user })
+    .instruction();
+}
+/**
+ * Permissionless once every entry is scored: the gameweek prize to the top scorer(s).
+ * Remaining accounts: every Picks of the gameweek, then each winner's tUSD account in that order.
+ */
+export function payGameweek(leagueId: number, gw: number, entrants: PublicKey[], winners: PublicKey[]): Promise<TransactionInstruction> {
+  const l = leaguePda(leagueId);
+  return t()
+    .payGameweek()
+    .accountsPartial({ league: l, gameweek: gameweekPda(l, gw), leagueVault: ata(usdMint(), l), tokenProgram: TOKEN_PROGRAM_ID })
+    .remainingAccounts([...entrants.map((u) => ro(picksPda(l, gw, u))), ...winners.map((u) => ({ pubkey: usdAta(u), isSigner: false, isWritable: true }))])
     .instruction();
 }
 /** Permissionless after season_end: every member account as remaining accounts. */
