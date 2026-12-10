@@ -6,7 +6,7 @@ import { query } from "./indexer";
 import { toUnits } from "./play";
 import * as ix from "./solana/ix";
 import { readOne, type FixtureAcc, type MarketAcc } from "./solana/accounts";
-import { fixturePda, fixtureQuestionId, fixtureQuestionPda, marketPda, Q_KIND, weekOf } from "./solana/pda";
+import { fixturePda, fixtureQuestionId, fixtureQuestionPda, marketPda, Q_KIND, shieldPassPda, weekOf } from "./solana/pda";
 import { chainKind, chainSide, STD, unvid, vid } from "./solana/vid";
 
 /** Standard question kinds (as the UI knows them). */
@@ -116,7 +116,17 @@ export const expireChallenge = callOffChallenge;
 
 export type Leg = { questionId: bigint; side: 1 | 2 };
 
-export async function placeAcca(send: Send, _owner: string | null, legs: Leg[], _token: string | null, dollars: number) {
+/** One Shield every 4 weeks: whether this fan has one now, else the week it comes back. */
+export const SHIELD_EVERY = 4;
+export async function shieldStatus(owner: string): Promise<{ ready: boolean; backOn: number | null }> {
+  const pass = await readOne<{ used: boolean; lastWeek: number }>(shieldPassPda(new PublicKey(owner)));
+  const week = weekOf(Math.floor(Date.now() / 1000));
+  if (!pass?.value.used || week >= pass.value.lastWeek + SHIELD_EVERY) return { ready: true, backOn: null };
+  return { ready: false, backOn: (pass.value.lastWeek + SHIELD_EVERY) * 7 * 86_400 };
+}
+
+/** Place a parlay; with `shield`, it survives one wrong leg (one Shield every 4 weeks). */
+export async function placeAcca(send: Send, _owner: string | null, legs: Leg[], _token: string | null, dollars: number, shield = false) {
   const stake = toUnits(dollars);
   const chainLegs = legs.map((l) => {
     const { marketId, sub } = unvid(l.questionId);
@@ -127,7 +137,14 @@ export async function placeAcca(send: Send, _owner: string | null, legs: Leg[], 
   return send({
     label: "placeParlay",
     dollars,
-    ixs: async (me) => [...(await ix.ensureAta(me, me)), await ix.placeParlay(me, { week: weekOf(Math.floor(Date.now() / 1000)), legs: chainLegs, stake })],
+    ixs: async (me) => {
+      const id = (await ix.game(true)).parlayCount;
+      return [
+        ...(await ix.ensureAta(me, me)),
+        await ix.placeParlay(me, { week: weekOf(Math.floor(Date.now() / 1000)), legs: chainLegs, stake }),
+        ...(shield ? [await ix.shieldParlay(me, id, chainLegs.map((l) => l.market))] : []),
+      ];
+    },
   });
 }
 

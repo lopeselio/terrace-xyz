@@ -15,3 +15,8 @@
 .parlay-legs .kv .v { font-family: var(--cond); font-size: 18px; }
 .parlay-spacer { height: 88px; }
 .sheet .field.row { display: flex; }
+
+/* The once-every-4-weeks Shield toggle on the slip */
+.acca-shield { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; margin-top: 12px; font: inherit; color: var(--ink-2); cursor: pointer; }
+.acca-shield.on { border-color: var(--green); background: var(--green-tint); color: var(--green); }
+.acca-shield:disabled { opacity: 0.6; cursor: default; }

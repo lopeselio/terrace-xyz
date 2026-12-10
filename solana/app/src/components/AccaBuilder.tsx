@@ -11,7 +11,7 @@ import { combined, fractional, price } from "@/lib/odds";
 import { useMatchPrices } from "@/lib/picks";
 import { tokenOf, type Money } from "@/lib/play";
 import { MAX_LEGS, MIN_LEGS, readSlip, removeLeg, toggleLeg, writeSlip, type SlipLeg } from "@/lib/slip";
-import { claimAcca, KIND, placeAcca, settleAcca, standardQuestion, type Leg } from "@/lib/social";
+import { claimAcca, KIND, placeAcca, settleAcca, shieldStatus, standardQuestion, type Leg } from "@/lib/social";
 import { balanceChanged } from "@/lib/useBalance";
 import { useMatches, type MatchLite } from "@/lib/useMatches";
 import "@/styles/parlay.css";
@@ -301,14 +301,15 @@ export function AccaBuilder() {
           guide={guide}
           closes={slip.map((l) => (l.kind && !l.questionId ? matches.get(l.fixtureId)?.kickoff ?? 0 : optionFor(l)?.close ?? 0))}
           signedIn={status === "ready"}
+          owner={address}
           onClose={() => setSheet(false)}
-          onPlace={async (dollars, money) => {
+          onPlace={async (dollars, money, shield) => {
             const legs: Leg[] = [];
             for (const l of slip) {
               const questionId = l.questionId ? BigInt(l.questionId) : await standardQuestion(send, l.fixtureId, l.kind!, l.kind === KIND.OVER ? 2 : 0);
               legs.push({ questionId, side: l.side });
             }
-            await placeAcca(send, address!, legs, tokenOf(money), dollars);
+            await placeAcca(send, address!, legs, tokenOf(money), dollars, shield);
             writeSlip([]);
             balanceChanged();
             loadAccas();
@@ -321,7 +322,7 @@ export function AccaBuilder() {
 
 /** The parlay slip sheet: legs, combined price (a guide), stake, the pot, Place parlay. */
 function ParlaySheet({
-  slip, matches, decimals, guide, closes, signedIn, onClose, onPlace,
+  slip, matches, decimals, guide, closes, signedIn, owner, onClose, onPlace,
 }: {
   slip: SlipLeg[];
   matches: Map<number, MatchLite>;
@@ -329,9 +330,15 @@ function ParlaySheet({
   guide: number | null;
   closes: number[];
   signedIn: boolean;
+  owner: string | null;
   onClose: () => void;
-  onPlace: (dollars: number, money: Money) => Promise<void>;
+  onPlace: (dollars: number, money: Money, shield: boolean) => Promise<void>;
 }) {
+  const [shield, setShield] = useState(false);
+  const [shieldInfo, setShieldInfo] = useState<{ ready: boolean; backOn: number | null } | null>(null);
+  useEffect(() => {
+    if (owner) shieldStatus(owner).then(setShieldInfo).catch(() => setShieldInfo(null));
+  }, [owner]);
   const [stake, setStake] = useState("10");
   const [currency, setCurrency] = useState<Money>("usd");
   const [pot, setPot] = useState<bigint | null>(null);
@@ -359,7 +366,7 @@ function ParlaySheet({
     setError(null);
     const legs = slip.length;
     try {
-      await onPlace(dollars, currency);
+      await onPlace(dollars, currency, shield && !!shieldInfo?.ready);
       setPlacedLegs(legs);
       setPlaced(dollars);
     } catch (e) {
@@ -411,8 +418,24 @@ function ParlaySheet({
             <span style={{ color: "var(--ink-3)", fontSize: 19, fontWeight: 600 }}>$</span>
             <input value={stake} inputMode="decimal" aria-label="Stake in dollars" onChange={(e) => setStake(e.target.value.replace(/[^0-9.]/g, ""))} />
           </label>
-          <div style={{ marginTop: 8 }}>
-          </div>
+          {shieldInfo && (
+            <button
+              type="button"
+              className={`card acca-shield${shield && shieldInfo.ready ? " on" : ""}`}
+              disabled={!shieldInfo.ready}
+              onClick={() => setShield(!shield)}
+            >
+              <Icon name={shield && shieldInfo.ready ? "check" : "lock"} size={16} />
+              <span style={{ flex: 1, minWidth: 0, textAlign: "left" }}>
+                <span className="uname">{shield && shieldInfo.ready ? "Shield on" : "Add your Shield"}</span>
+                <span className="umeta" style={{ display: "block" }}>
+                  {shieldInfo.ready
+                    ? "Your parlay survives one wrong leg. One Shield every 4 weeks."
+                    : `Shield used. It's back ${new Date(shieldInfo.backOn! * 1000).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })}.`}
+                </span>
+              </span>
+            </button>
+          )}
           <div className="kv" style={{ borderTop: "1px solid var(--line-hair)", marginTop: 12 }}>
             <span className="k">This week&apos;s pot</span>
             <span className="v cond" style={{ fontSize: 20 }}>{pot !== null ? money(pot + BigInt(Math.round(dollars * 1e6))) : "…"}</span>
@@ -430,7 +453,7 @@ function ParlaySheet({
           </button>
         </>
       )}
-      <div className="umeta" style={{ textAlign: "center", marginTop: 11 }}>One leg lost and the parlay is gone. No cash out on parlays yet.</div>
+      <div className="umeta" style={{ textAlign: "center", marginTop: 11 }}>{shield ? "Shielded: it can lose one leg and still pay." : "One leg lost and the parlay is gone."} No cash out on parlays yet.</div>
     </Sheet>
   );
 }
