@@ -10,7 +10,7 @@ import type { MatchLite } from "./useMatches";
 export const RECENT = 36 * 3600; // settled positions stay on the board this long after kickoff (older ones live on Profile)
 
 type Fx = { id: string; kickoff: string; state: number; homeGoals: number; awayGoals: number };
-export type Q = { id: string; text: string; kind: number; line: number; answer: number; closeTime: string; spec: string | null; fixture: Fx | null };
+export type Q = { id: string; text: string; kind: number; line: number; answer: number; closeTime: string; spec: string | null; fixture: Fx | null; address?: string };
 export type RawBet = { id: string; side: number; stake: string; result: number | null; payout: string | null; market: { id: string; feeBps: number; yesPool: string; noPool: string; isFlash: boolean; question: Q } };
 export type RawDuel = { id: string; challenger: string; opponent: string | null; challengerSide: number; stake: string; status: number; winner: string | null; question: Q };
 export type Acca = { id: string; legs: number; liveLegs: number; stake: string; status: number; payout: string | null };
@@ -51,7 +51,7 @@ export type MatchGroup = {
   ifEndsNow: number | null; // net, live and full-time matches only
 };
 
-export const Q_BARE = `id text kind line answer closeTime spec fixture { id kickoff state homeGoals awayGoals }`;
+export const Q_BARE = `id text kind line answer closeTime spec address fixture { id kickoff state homeGoals awayGoals }`;
 const Q_FIELDS = `question { ${Q_BARE} }`;
 export const GD_BET = `id side stake result payout market { id feeBps yesPool noPool isFlash ${Q_FIELDS} }`;
 export const GD_DUEL = `id challenger opponent challengerSide stake status winner ${Q_FIELDS}`;
