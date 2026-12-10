@@ -19,7 +19,8 @@ import { xchacha20poly1305 } from "@noble/ciphers/chacha";
 import { sha256 } from "@noble/hashes/sha256";
 
 export type SealedBet = { side: number; salt: Uint8Array };
-export type SealedPicks = { preds: { fixture: bigint; home: number; away: number }[]; salt: Uint8Array };
+/** banker: the fixture whose pick scores double (0n = none); committed with the picks. */
+export type SealedPicks = { preds: { fixture: bigint; home: number; away: number }[]; banker?: bigint; salt: Uint8Array };
 
 const NONCE = new Uint8Array(24);
 const TAG = [0x54, 0x53, 0x42, 0x31]; // "TSB1"
@@ -94,7 +95,8 @@ export type Pred = { fixture: bigint; home: number; away: number };
 export function encodePicks(picks: SealedPicks): Uint8Array {
   const n = picks.preds.length;
   if (n > 10) throw new Error("at most 10 picks");
-  const out = new Uint8Array(4 + 10 * n + 32);
+  // borsh(preds) ++ banker (u64 LE) ++ salt: exactly what terrace `reveal_picks` hashes.
+  const out = new Uint8Array(4 + 10 * n + 8 + 32);
   const v = new DataView(out.buffer);
   v.setUint32(0, n, true);
   picks.preds.forEach((p, i) => {
@@ -102,7 +104,8 @@ export function encodePicks(picks: SealedPicks): Uint8Array {
     out[12 + 10 * i] = p.home;
     out[13 + 10 * i] = p.away;
   });
-  out.set(picks.salt, 4 + 10 * n);
+  v.setBigUint64(4 + 10 * n, BigInt(picks.banker ?? 0n), true);
+  out.set(picks.salt, 4 + 10 * n + 8);
   return out;
 }
 
@@ -113,11 +116,11 @@ export const sealPicks = (recipientPub: Uint8Array, picks: SealedPicks, randomBy
 
 export function openPicks(secretKey: Uint8Array, box: Uint8Array): SealedPicks | null {
   const p = openBytes(secretKey, box);
-  if (!p || p.length < 36) return null;
+  if (!p || p.length < 44) return null;
   const v = new DataView(p.buffer, p.byteOffset, p.byteLength);
   const n = v.getUint32(0, true);
-  if (n > 10 || p.length !== 4 + 10 * n + 32) return null;
+  if (n > 10 || p.length !== 4 + 10 * n + 8 + 32) return null;
   const preds: Pred[] = [];
   for (let i = 0; i < n; i++) preds.push({ fixture: v.getBigUint64(4 + 10 * i, true), home: p[12 + 10 * i], away: p[13 + 10 * i] });
-  return { preds, salt: p.slice(4 + 10 * n) };
+  return { preds, banker: v.getBigUint64(4 + 10 * n, true), salt: p.slice(4 + 10 * n + 8) };
 }
