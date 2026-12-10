@@ -170,5 +170,9 @@ export async function fixtureIds(window?: { pastH?: number; aheadH?: number }): 
   return chain.fixtures.filter((f) => f.kickoff >= from && f.kickoff <= to).map((f) => f.fixtureId);
 }
 
-/** What the match list shows: yesterday's results through the coming days. Older fixtures stay on chain but cost API calls. */
-export const listedFixtureIds = () => fixtureIds({ pastH: 36 });
+/**
+ * What the match list covers: the last two weeks through the coming days. Finished matches are fetched
+ * once and never again, so the window mostly bounds memory; profiles, challenges and league gameweeks
+ * still find their names.
+ */
+export const listedFixtureIds = () => fixtureIds({ pastH: 14 * 24 });

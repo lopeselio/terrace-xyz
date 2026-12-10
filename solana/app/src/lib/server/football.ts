@@ -74,8 +74,10 @@ function stale(e: { at: number; m: MatchInfo } | undefined, liveTtlMs: number, n
   const age = now - e.at;
   if (FINAL.has(e.m.status)) return false;
   if (e.m.status === "NS" || e.m.status === "TBD" || e.m.status === "PST") {
-    // Upcoming: every 10 minutes, but every live tick once kick-off is near or past.
-    return e.m.kickoff * 1000 - now < 5 * 60_000 ? age > liveTtlMs : age > 10 * 60_000;
+    // Upcoming: hourly while kick-off is over 6 hours away (only a postponement changes anything),
+    // every 10 minutes on the day, and every live tick once kick-off is near or past.
+    const until = e.m.kickoff * 1000 - now;
+    return until < 5 * 60_000 ? age > liveTtlMs : age > (until > 6 * 3600_000 ? 60 : 10) * 60_000;
   }
   return age > liveTtlMs;
 }
@@ -85,14 +87,14 @@ export async function matches(ids: readonly (number | bigint)[], ttlMs = 30_000)
   const want = ids.map(Number);
   const due = want.filter((id) => stale(byId.get(id), ttlMs, now));
   // Matches this instance knows are live or about to start are fetched fresh. The rest (upcoming, or
-  // not seen yet on a cold instance) come from the shared 10-minute cache: a cold instance then picks
-  // up live ones on its next refresh, 30 seconds later.
+  // not seen yet on a cold instance) come from the shared cache: a cold instance then picks
+  // up live ones on its next refresh, 30 seconds later. (Shared for 30 minutes.)
   const hot = (id: number) => {
     const m = byId.get(id)?.m;
     return !!m && !FINAL.has(m.status) && m.kickoff * 1000 - now < 5 * 60_000;
   };
   const batches = [due.filter(hot), due.filter((id) => !hot(id))].flatMap((ids, h) =>
-    Array.from({ length: Math.ceil(ids.length / 20) }, (_, i) => ({ ids: ids.slice(i * 20, i * 20 + 20), ttl: h === 0 ? 0 : SHARED_MIN_MS })),
+    Array.from({ length: Math.ceil(ids.length / 20) }, (_, i) => ({ ids: ids.slice(i * 20, i * 20 + 20), ttl: h === 0 ? 0 : 3 * SHARED_MIN_MS })),
   );
   for (const { ids: chunk, ttl } of batches) {
     const batch = chunk.join("-");
