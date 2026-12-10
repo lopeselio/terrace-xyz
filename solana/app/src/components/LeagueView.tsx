@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 type Address = string;
 import { Header, shareLink } from "./Header";
+import { gameweekLive, liveGameweek, liveSeason } from "@/lib/liveTable";
 import { RulesEditor, RulesSummary, rulesDiff, rulesLines } from "./HouseRules";
 import { Icon } from "./Icon";
 import { Countdown } from "./Countdown";
@@ -176,6 +177,9 @@ export function LeagueView({ leagueId, code: codeFromLink, fresh }: { leagueId: 
   const now = Date.now() / 1000;
   const open = !!current && Number(current.lockTime) > now;
   const hidden = !!current && current.sealed_ && !current.finalized;
+  // While the gameweek is being played: points as they stand, and where that moves everyone.
+  const liveGw = current && !hidden && !current.finalized && gameweekLive(current.fixtureIds, current.picks, byId) ? liveGameweek(league.members, current.picks, byId) : null;
+  const live = liveGw ? liveSeason(season, liveGw) : null;
   const allPlayed = !!current && current.fixtureIds.every((f) => FINISHED.has(byId.get(Number(f))?.status ?? ""));
   const upcoming = matches.filter((m) => m.kickoff > now + 600);
   const canSetGameweek = league.contests.length < league.gameweeks && (!league.contests.length || current.finalized);
@@ -237,11 +241,12 @@ export function LeagueView({ leagueId, code: codeFromLink, fresh }: { leagueId: 
     setTimeout(() => setCopied(false), 1600);
   }
 
-  const board = (rows: Row[] | null, hide: boolean, unit: string) => (
+  const board = (rows: Row[] | null, hide: boolean, unit: string, move?: Map<string, number>) => (
     <ul className="board">
       {(rows ?? league.members.map((m) => ({ member: m, points: 0 }))).map((r, i) => (
         <li key={r.member} className={isMe(r.member) ? "me" : undefined}>
           <span className={`pos${!hide && i < 3 ? ` p${i + 1}` : ""}`}>{hide ? "–" : i + 1}</span>
+          {move && <Move n={move.get(r.member) ?? 0} />}
           <Avatar seed={r.member} size={32} name={agents.get(r.member) || undefined} />
           <span className="name">
             {name(r.member)}
@@ -424,10 +429,11 @@ export function LeagueView({ leagueId, code: codeFromLink, fresh }: { leagueId: 
               <div className="sec-hd">
                 <h3>Gameweek {gw}</h3>
                 <span style={{ marginLeft: "auto" }}>
-                  {hidden ? <Badge tone="sealed" icon="lock">Hidden until {revealDay}</Badge> : current.finalized ? <Badge tone="settled">Final</Badge> : <Badge tone="open">Live</Badge>}
+                  {hidden ? <Badge tone="sealed" icon="lock">Hidden until {revealDay}</Badge> : current.finalized ? <Badge tone="settled">Final</Badge> : liveGw ? <Badge tone="live">As it stands</Badge> : <Badge tone="open">Live</Badge>}
                 </span>
               </div>
-              {board(gwRows, hidden, "GW pts")}
+              {liveGw && <div className="umeta lg-live-note">Points if every match ended now. They&apos;re final once the games finish.</div>}
+              {board(liveGw ?? gwRows, hidden, "GW pts")}
               {!current.finalized && allPlayed && (
                 <button className="cta cta-sm" style={{ marginTop: 10 }} disabled={!!busy} onClick={() => run("final", () => finalizeGameweek(send, league.contestIds[gw - 1]))}>
                   {busy === "final" ? "Adding up…" : "Add up the gameweek"}
@@ -455,8 +461,8 @@ export function LeagueView({ leagueId, code: codeFromLink, fresh }: { leagueId: 
           )}
 
           <div className="sec">
-            <div className="sec-hd"><h3>Season table</h3></div>
-            {board(season, false, "pts")}
+            <div className="sec-hd"><h3>Season table</h3>{live && <span style={{ marginLeft: "auto" }}><Badge tone="live">Live</Badge></span>}</div>
+            {board(live?.rows ?? season, false, "pts", live?.move)}
             {seasonDone && !league.ended && (
               <button className="cta" style={{ marginTop: 10 }} disabled={!!busy} onClick={() => run("end", () => endSeason(send, id))}>
                 <Icon name="crown" size={18} /> {busy === "end" ? "Crowning…" : "Crown the champion"}
@@ -728,5 +734,15 @@ export function LeagueView({ leagueId, code: codeFromLink, fresh }: { leagueId: 
         </div>
       )}
     </>
+  );
+}
+
+/** Places gained or lost since the gameweek started, as the live table stands. */
+function Move({ n }: { n: number }) {
+  if (!n) return <span className="lg-move same" aria-label="No change">–</span>;
+  return (
+    <span className={`lg-move ${n > 0 ? "up" : "down"}`} aria-label={`${n > 0 ? "Up" : "Down"} ${Math.abs(n)}`}>
+      {n > 0 ? "▲" : "▼"}{Math.abs(n)}
+    </span>
   );
 }

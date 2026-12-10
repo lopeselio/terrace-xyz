@@ -73,3 +73,10 @@
 .hr-diff { margin: 6px 0 0; padding-left: 18px; font-size: 13px; line-height: 1.6; color: var(--ink); }
 .hr-edit { margin-top: 2px; }
 .lg-joker { display: flex; align-items: center; gap: 10px; padding: 10px 12px; margin-bottom: 10px; }
+
+/* Live table: places gained or lost while the gameweek is played */
+.lg-move { width: 26px; flex: none; font-family: var(--cond); font-size: 12px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
+.lg-move.up { color: var(--green); }
+.lg-move.down { color: var(--red); }
+.lg-move.same { color: var(--ink-4); }
+.lg-live-note { margin: -2px 0 8px; }
