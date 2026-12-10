@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 type Address = string;
 import { Header, shareLink } from "./Header";
 import { gameweekLive, liveGameweek, liveSeason } from "@/lib/liveTable";
+import { h2hTable, opponentOf } from "@/lib/h2h";
 import { RulesEditor, RulesSummary, rulesDiff, rulesLines } from "./HouseRules";
 import { Icon } from "./Icon";
 import { Countdown } from "./Countdown";
@@ -180,6 +181,13 @@ export function LeagueView({ leagueId, code: codeFromLink, fresh }: { leagueId: 
   // While the gameweek is being played: points as they stand, and where that moves everyone.
   const liveGw = current && !hidden && !current.finalized && gameweekLive(current.fixtureIds, current.picks, byId) ? liveGameweek(league.members, current.picks, byId) : null;
   const live = liveGw ? liveSeason(season, liveGw) : null;
+  // Head-to-head: each gameweek pairs the members who'd joined before it locked.
+  const membersAt = (g: number) => league.memberRows.filter((m) => m.joinedAt <= Number(league.contests[g - 1]?.lockTime ?? 0)).map((m) => m.user);
+  const gwScores = (g: number) => new Map(league.contests[g - 1].picks.map((p) => [p.user, p.points]));
+  const finishedGws = league.contests.map((c, i) => (c.finalized ? i + 1 : 0)).filter(Boolean);
+  const h2h = league.members.length >= 2 ? h2hTable(league.members, finishedGws, membersAt, gwScores) : null;
+  const myOpp = current && me && !hidden ? opponentOf(membersAt(gw), gw - 1, me) : undefined;
+  const weekPts = (a: string) => (liveGw ?? gwRows)?.find((r) => r.member === a)?.points ?? 0;
   const allPlayed = !!current && current.fixtureIds.every((f) => FINISHED.has(byId.get(Number(f))?.status ?? ""));
   const upcoming = matches.filter((m) => m.kickoff > now + 600);
   const canSetGameweek = league.contests.length < league.gameweeks && (!league.contests.length || current.finalized);
@@ -469,6 +477,42 @@ export function LeagueView({ leagueId, code: codeFromLink, fresh }: { leagueId: 
               </button>
             )}
           </div>
+
+          {h2h && (
+            <div className="sec">
+              <div className="sec-hd"><h3>Head-to-head</h3></div>
+              {myOpp !== undefined && (
+                <div className="card lg-h2h-week">
+                  <div className="eyebrow">Gameweek {gw}{liveGw ? " · as it stands" : current?.finalized ? " · final" : ""}</div>
+                  {myOpp === null ? (
+                    <div className="umeta">You sit this one out: odd numbers this week. Your points still count in the season table.</div>
+                  ) : (
+                    <div className="lg-h2h-vs">
+                      <span className="nm">You</span>
+                      <b>{weekPts(me!)}</b>
+                      <span className="dash">–</span>
+                      <b>{weekPts(myOpp)}</b>
+                      <span className="nm away">{name(myOpp)}</span>
+                    </div>
+                  )}
+                </div>
+              )}
+              <ul className="board lg-h2h">
+                {h2h.map((r, i) => (
+                  <li key={r.member} className={isMe(r.member) ? "me" : undefined}>
+                    <span className={`pos${i < 3 && r.played ? ` p${i + 1}` : ""}`}>{i + 1}</span>
+                    <Avatar seed={r.member} size={32} name={agents.get(r.member) || undefined} />
+                    <span className="name">
+                      {name(r.member)}
+                      <div className="umeta">{r.played ? `Won ${r.won} · drew ${r.drawn} · lost ${r.lost}` : "No head-to-heads yet"}</div>
+                    </span>
+                    <span className="pts">{r.points}<small>pts</small></span>
+                  </li>
+                ))}
+              </ul>
+              <div className="umeta" style={{ marginTop: 6 }}>Each gameweek you face one league mate. More gameweek points wins 3, a draw 1 each.</div>
+            </div>
+          )}
         </>
       )}
 

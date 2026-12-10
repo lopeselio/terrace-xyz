@@ -80,3 +80,11 @@
 .lg-move.down { color: var(--red); }
 .lg-move.same { color: var(--ink-4); }
 .lg-live-note { margin: -2px 0 8px; }
+
+/* Head-to-head this week */
+.lg-h2h-week { margin-bottom: 10px; }
+.lg-h2h-vs { display: grid; grid-template-columns: 1fr auto auto auto 1fr; align-items: center; gap: 10px; margin-top: 6px; }
+.lg-h2h-vs .nm { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lg-h2h-vs .nm.away { text-align: right; }
+.lg-h2h-vs b { font-family: var(--cond); font-size: 26px; font-variant-numeric: tabular-nums; }
+.lg-h2h-vs .dash { color: var(--ink-4); }
