@@ -2,6 +2,7 @@ import "server-only";
 import webpush from "web-push";
 import { asItStands, parseRule, type FixtureDetail } from "@shared/rules";
 import { ensureTable } from "./azure";
+import { getChain } from "./chainIndex";
 import { football, matches, type MatchInfo } from "./football";
 import { gql } from "./indexer";
 import { BET_FIELDS, DUEL_FIELDS, buildNotes, fixtureIds, type BetN, type DuelN, type FollowN, type Note } from "@/lib/notes";
@@ -92,6 +93,7 @@ export async function runPush() {
   const names = new Map((await matches(fixtureIds(d.Matchup, d.Bet)).catch(() => [])).map((m) => [m.id, m]));
   const look = { agents, match: (id: number) => names.get(id) };
   const live = await inPlay(fans, now).catch(() => null);
+  const due = await deadlines(fans, now).catch(() => new Map<string, Deadline[]>());
 
   let pushed = 0;
   for (const fan of fans) {
@@ -127,6 +129,18 @@ export async function runPush() {
       pushed += await deliver(byFan.get(fan)!, note.kind, { title: note.title, body: note.sub, url: note.href, tag: note.id }, subs);
     }
 
+    // Pick deadlines: once per league gameweek, within the hour before it locks, if the fan hasn't picked.
+    for (const dl of due.get(fan) ?? []) {
+      try {
+        await sent.createEntity({ partitionKey: fan, rowKey: dl.id, at: now });
+      } catch {
+        continue;
+      }
+      if (first || n >= PER_RUN) continue;
+      n++;
+      pushed += await deliver(byFan.get(fan)!, "deadlines", dl.push, subs);
+    }
+
     // Swings: store every reading, push the ones that turned, one push per match.
     const swung = new Map<number, { list: LivePosition[]; before: { home: number; away: number } }>();
     for (const p of live?.byFan.get(fan) ?? []) {
@@ -156,7 +170,7 @@ export async function runPush() {
   return { fans: fans.length, pushed };
 }
 
-async function deliver(devices: Sub[], kind: Note["kind"] | "swings", payload: Parameters<typeof sendPush>[1], subs: Awaited<ReturnType<typeof ensureTable>>) {
+async function deliver(devices: Sub[], kind: Note["kind"] | "swings" | "deadlines", payload: Parameters<typeof sendPush>[1], subs: Awaited<ReturnType<typeof ensureTable>>) {
   let ok = 0;
   for (const s of devices) {
     if (kind === "points" || s[kind] === false) continue;
@@ -210,4 +224,36 @@ async function inPlay(fans: string[], now: number) {
     byFan.set(fan, livePositions(buildGroups(bets, duels, fan, match, custom, now)));
   }
   return { byFan, match, detail };
+}
+
+type Deadline = { id: string; push: Parameters<typeof sendPush>[1] };
+const REMIND_BEFORE = 3600;
+
+/**
+ * League gameweeks locking within the hour that a subscribed member hasn't picked for. All from the
+ * chain snapshot; one football call (cached) to name the first match.
+ */
+async function deadlines(fans: string[], now: number): Promise<Map<string, Deadline[]>> {
+  const chain = await getChain();
+  const want = new Set(fans);
+  const out = new Map<string, Deadline[]>();
+  for (const l of chain.leagues) {
+    if (l.ended) continue;
+    const gw = chain.gameweeks.filter((g) => g.league === l.address).sort((a, b) => b.gw - a.gw)[0];
+    if (!gw || gw.locksAt <= now || gw.locksAt - now > REMIND_BEFORE) continue;
+    const picked = new Set(chain.picks.filter((p) => p.league === l.address && p.gw === gw.gw).map((p) => p.user));
+    const waiting = chain.members.filter((m) => m.league === l.address && want.has(m.user) && !picked.has(m.user)).map((m) => m.user);
+    if (!waiting.length) continue;
+    const first = chain.fixtures.filter((f) => gw.fixtures.includes(f.fixtureId)).sort((a, b) => a.kickoff - b.kickoff)[0];
+    const m = first ? (await matches([first.fixtureId]).catch(() => []))[0] : undefined;
+    const mins = Math.max(1, Math.round((gw.locksAt - now) / 60));
+    const push = {
+      title: `Picks lock in ${mins} min`,
+      body: `${l.name}, gameweek ${gw.gw}${m ? `: ${m.home.name} v ${m.away.name} kicks it off` : ""}. You haven't picked yet.`,
+      url: `/l/${l.id}`,
+      tag: `dl${l.id}-${gw.gw}`,
+    };
+    for (const fan of waiting) out.set(fan, [...(out.get(fan) ?? []), { id: push.tag, push }]);
+  }
+  return out;
 }

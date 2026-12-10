@@ -32,7 +32,7 @@ export async function GET(req: Request) {
   try {
     const s = await find(endpoint);
     return NextResponse.json(
-      { on: !!s, fan: s?.partitionKey ?? null, prefs: s ? { results: s.results, challenges: s.challenges, followers: s.followers, swings: s.swings !== false } : DEFAULT_PREFS },
+      { on: !!s, fan: s?.partitionKey ?? null, prefs: s ? { results: s.results, challenges: s.challenges, followers: s.followers, swings: s.swings !== false, deadlines: s.deadlines !== false } : DEFAULT_PREFS },
       { headers: { "cache-control": "no-store" } },
     );
   } catch {
