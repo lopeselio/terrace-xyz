@@ -20,6 +20,10 @@ pub const FAUCET_CAP: u64 = 1_000 * 1_000_000;
 pub const WEEK: i64 = 604_800;
 pub const PARLAY_GRACE: i64 = 2 * 86_400;
 pub const PARLAY_FALLBACK: i64 = 7 * 86_400;
+/// Late Switch: one changed pick allowed up to this long after that match kicks off (open leagues).
+pub const LATE_SWITCH: i64 = 15 * 60;
+/// Shield: one shielded acca per this many weeks per fan.
+pub const SHIELD_EVERY: u32 = 4;
 
 pub const TAKE: u8 = 0;
 pub const RESULT: u8 = 1;
@@ -355,15 +359,41 @@ pub mod terrace {
         Ok(())
     }
 
+    /// Shield an acca before its first leg closes: it survives one wrong leg. One every SHIELD_EVERY weeks.
+    /// Remaining accounts: the leg markets, in order.
+    pub fn shield_parlay<'info>(ctx: Context<'_, '_, 'info, 'info, ShieldParlay<'info>>) -> Result<()> {
+        let now = Clock::get()?.unix_timestamp;
+        let p = &ctx.accounts.parlay;
+        require!(p.status == 0, TerraceError::Closed);
+        require!(ctx.remaining_accounts.len() == p.legs.len(), TerraceError::BadParams);
+        for (leg, acc) in p.legs.iter().zip(ctx.remaining_accounts.iter()) {
+            require_keys_eq!(leg.market, acc.key(), TerraceError::BadParams);
+            let m: Account<Market> = Account::try_from(acc)?;
+            require!(now < m.closes_at, TerraceError::Closed);
+        }
+        let week = (now / WEEK) as u32;
+        let pass = &mut ctx.accounts.pass;
+        require!(!pass.used || week >= pass.last_week + SHIELD_EVERY, TerraceError::NotYet);
+        pass.user = ctx.accounts.owner.key();
+        pass.used = true;
+        pass.last_week = week;
+        pass.bump = ctx.bumps.pass;
+        let sh = &mut ctx.accounts.shield;
+        sh.parlay = p.key();
+        sh.bump = ctx.bumps.shield;
+        emit!(ParlayShielded { parlay: p.key(), owner: p.owner });
+        Ok(())
+    }
+
     /// Permissionless. Remaining accounts: (market, question) per leg, in order.
-    /// A void leg drops out; any losing leg loses the slip.
+    /// A void leg drops out; any losing leg loses the slip, unless it's shielded: then one may lose.
     pub fn grade_parlay<'info>(ctx: Context<'_, '_, 'info, 'info, GradeParlay<'info>>) -> Result<()> {
         let p = &mut ctx.accounts.parlay;
         let pot = &mut ctx.accounts.pot;
         require!(p.status == 0, TerraceError::BadParams);
         require!(!pot.closed, TerraceError::Closed);
         require!(ctx.remaining_accounts.len() == p.legs.len() * 2, TerraceError::BadParams);
-        let mut won = true;
+        let mut wrong = 0u8;
         for (i, leg) in p.legs.iter().enumerate() {
             let m: Account<Market> = Account::try_from(&ctx.remaining_accounts[i * 2])?;
             let q: Account<Question> = Account::try_from(&ctx.remaining_accounts[i * 2 + 1])?;
@@ -372,10 +402,14 @@ pub mod terrace {
             require!(q.is_final(), TerraceError::NotYet);
             if let Some(w) = winning_side(m.kind, q.outcome) {
                 if w != leg.side {
-                    won = false;
+                    wrong += 1;
                 }
             }
         }
+        // The shield's address is fixed by the parlay, so a grader can't leave it out.
+        let sh = &ctx.accounts.shield;
+        let shielded = sh.owner == &crate::ID && sh.data_len() > 0;
+        let won = wrong == 0 || (shielded && wrong == 1);
         p.status = if won { 1 } else { 2 };
         if won {
             pot.winning_stake += p.stake;
@@ -469,18 +503,27 @@ pub mod terrace {
     }
 
     /// The owner sets a gameweek, or anyone executes a passed members' proposal for one.
-    pub fn set_gameweek(ctx: Context<SetGameweek>, gw: u16, locks_at: i64, fixtures: Vec<u64>) -> Result<()> {
+    /// `prize` comes out of the league pot now and goes to the gameweek's top scorer(s) once it's added up.
+    /// A gameweek can be changed until the first member picks.
+    pub fn set_gameweek(ctx: Context<SetGameweek>, gw: u16, locks_at: i64, fixtures: Vec<u64>, prize: u64) -> Result<()> {
         require!(!fixtures.is_empty() && fixtures.len() <= 10, TerraceError::BadParams);
         let l = &mut ctx.accounts.league;
+        require!(l.champion == Pubkey::default(), TerraceError::Closed);
         if ctx.accounts.signer.key() != l.owner {
             let prop = ctx.accounts.proposal.as_mut().ok_or(TerraceError::Unauthorized)?;
             require_keys_eq!(prop.league, l.key(), TerraceError::Unauthorized);
             require!(prop.kind == 0 && prop.passed && !prop.executed, TerraceError::Unauthorized);
-            let payload = (gw, locks_at, fixtures.clone()).try_to_vec()?;
+            let payload = (gw, locks_at, fixtures.clone(), prize).try_to_vec()?;
             require!(prop.payload == payload, TerraceError::BadParams);
             prop.executed = true;
         }
         let w = &mut ctx.accounts.gameweek;
+        require!(w.entries == 0 && !w.paid, TerraceError::Closed);
+        // Release any earlier reservation, then reserve the new prize.
+        let free = l.pot.checked_add(w.prize).ok_or(TerraceError::Math)?;
+        require!(prize <= free, TerraceError::BadParams);
+        l.pot = free - prize;
+        w.prize = prize;
         w.league = l.key();
         w.gw = gw;
         w.fixtures = fixtures;
@@ -493,43 +536,113 @@ pub mod terrace {
         Ok(())
     }
 
-    pub fn submit_picks(ctx: Context<SubmitPicks>, gw: u16, preds: Vec<Pred>) -> Result<()> {
-        let w = &ctx.accounts.gameweek;
-        require!(Clock::get()?.unix_timestamp < w.locks_at, TerraceError::Closed);
+    /// Open picks, locked match by match: a pick can change until its match kicks off, and with the
+    /// Late Switch (once a season) one pick can change up to 15 minutes after. `banker` (a fixture in
+    /// `preds`, or 0) scores double and can move until either match kicks off.
+    /// Remaining accounts: the resolver Fixture of every gameweek fixture, in gameweek order.
+    pub fn submit_picks<'info>(ctx: Context<'_, '_, 'info, 'info, SubmitPicks<'info>>, gw: u16, preds: Vec<Pred>, banker: u64) -> Result<()> {
+        let now = Clock::get()?.unix_timestamp;
+        let w = &mut ctx.accounts.gameweek;
         require!(preds.len() <= w.fixtures.len(), TerraceError::BadParams);
-        for p in preds.iter() {
-            require!(w.fixtures.contains(&p.fixture), TerraceError::BadParams);
+        require!(ctx.remaining_accounts.len() == w.fixtures.len(), TerraceError::BadParams);
+        let mut kickoffs = Vec::with_capacity(w.fixtures.len());
+        for (f, acc) in w.fixtures.iter().zip(ctx.remaining_accounts.iter()) {
+            let fx: Account<Fixture> = Account::try_from(acc)?;
+            require!(fx.fixture_id == *f, TerraceError::WrongQuestion);
+            kickoffs.push(fx.kickoff);
         }
+        for (i, p) in preds.iter().enumerate() {
+            require!(w.fixtures.contains(&p.fixture), TerraceError::BadParams);
+            require!(!preds[..i].iter().any(|q| q.fixture == p.fixture), TerraceError::BadParams);
+        }
+        require!(banker == 0 || preds.iter().any(|p| p.fixture == banker), TerraceError::BadParams);
+        let kickoff = |f: u64| w.fixtures.iter().position(|x| *x == f).map(|i| kickoffs[i]).unwrap_or(i64::MAX);
+
         let pk = &mut ctx.accounts.picks;
         require!(!pk.scored, TerraceError::BadParams);
+        let fresh = pk.user == Pubkey::default();
+        // Sealed picks were promised hidden until the first kickoff: they can be replaced only before it.
+        require!(pk.commitment == [0; 32] || now < w.locks_at, TerraceError::Closed);
+        let old: Vec<Pred> = if fresh || pk.commitment != [0; 32] { vec![] } else { pk.preds.clone() };
+        let same = |a: Option<&Pred>, b: Option<&Pred>| match (a, b) {
+            (None, None) => true,
+            (Some(x), Some(y)) => x.home == y.home && x.away == y.away,
+            _ => false,
+        };
+        let mut late = 0u8;
+        for (i, f) in w.fixtures.iter().enumerate() {
+            if now < kickoffs[i] {
+                continue;
+            }
+            let was = old.iter().find(|p| p.fixture == *f);
+            let now_pick = preds.iter().find(|p| p.fixture == *f);
+            if !same(was, now_pick) {
+                require!(now < kickoffs[i] + LATE_SWITCH, TerraceError::Closed);
+                late += 1;
+            }
+        }
+        let old_banker = if fresh { 0 } else { pk.banker };
+        if banker != old_banker {
+            require!(old_banker == 0 || now < kickoff(old_banker), TerraceError::Closed);
+            require!(banker == 0 || now < kickoff(banker), TerraceError::Closed);
+        }
+        let ch = &mut ctx.accounts.chips;
+        if ch.user == Pubkey::default() {
+            ch.league = ctx.accounts.league.key();
+            ch.user = ctx.accounts.user.key();
+            ch.bump = ctx.bumps.chips;
+        }
+        if late > 0 {
+            require!(late == 1 && ch.switch_gw == 0, TerraceError::Closed);
+            ch.switch_gw = gw;
+            pk.switched = true;
+        }
+        if fresh {
+            w.entries += 1;
+            pk.joker = false;
+            pk.switched = late > 0;
+        }
         pk.league = ctx.accounts.league.key();
         pk.user = ctx.accounts.user.key();
         pk.gw = gw;
         pk.preds = preds;
+        pk.banker = banker;
         pk.commitment = [0; 32];
         pk.bump = ctx.bumps.picks;
         emit!(PicksSubmitted { league: pk.league, user: pk.user, gw, sealed: false, ciphertext: vec![] });
         Ok(())
     }
 
-    /// Picks hidden until the gameweek locks: commitment = sha256(borsh(preds) ++ salt).
+    /// Picks hidden until the gameweek locks: commitment = sha256(borsh(preds) ++ banker_le ++ salt).
     pub fn submit_sealed_picks(ctx: Context<SubmitPicks>, gw: u16, commitment: [u8; 32], ciphertext: Vec<u8>) -> Result<()> {
-        let w = &ctx.accounts.gameweek;
+        let w = &mut ctx.accounts.gameweek;
         require!(Clock::get()?.unix_timestamp < w.locks_at, TerraceError::Closed);
         require!(ciphertext.len() <= 512, TerraceError::TooLong);
         let pk = &mut ctx.accounts.picks;
         require!(!pk.scored, TerraceError::BadParams);
+        if pk.user == Pubkey::default() {
+            w.entries += 1;
+            pk.joker = false;
+            pk.switched = false;
+        }
+        let ch = &mut ctx.accounts.chips;
+        if ch.user == Pubkey::default() {
+            ch.league = ctx.accounts.league.key();
+            ch.user = ctx.accounts.user.key();
+            ch.bump = ctx.bumps.chips;
+        }
         pk.league = ctx.accounts.league.key();
         pk.user = ctx.accounts.user.key();
         pk.gw = gw;
         pk.preds = vec![];
+        pk.banker = 0;
         pk.commitment = commitment;
         pk.bump = ctx.bumps.picks;
         emit!(PicksSubmitted { league: pk.league, user: pk.user, gw, sealed: true, ciphertext });
         Ok(())
     }
 
-    pub fn reveal_picks(ctx: Context<RevealPicks>, preds: Vec<Pred>, salt: [u8; 32]) -> Result<()> {
+    pub fn reveal_picks(ctx: Context<RevealPicks>, preds: Vec<Pred>, banker: u64, salt: [u8; 32]) -> Result<()> {
         let pk = &mut ctx.accounts.picks;
         let signer = ctx.accounts.signer.key();
         require!(
@@ -539,18 +652,41 @@ pub mod terrace {
         require!(Clock::get()?.unix_timestamp >= ctx.accounts.gameweek.locks_at, TerraceError::NotYet);
         require!(pk.commitment != [0; 32], TerraceError::BadParams);
         let bytes = preds.try_to_vec()?;
-        require!(hashv(&[&bytes[..], &salt[..]]).to_bytes() == pk.commitment, TerraceError::BadReveal);
-        for p in preds.iter() {
+        require!(hashv(&[&bytes[..], &banker.to_le_bytes()[..], &salt[..]]).to_bytes() == pk.commitment, TerraceError::BadReveal);
+        for (i, p) in preds.iter().enumerate() {
             require!(ctx.accounts.gameweek.fixtures.contains(&p.fixture), TerraceError::BadParams);
+            require!(!preds[..i].iter().any(|q| q.fixture == p.fixture), TerraceError::BadParams);
         }
+        // A banker that isn't one of the picks just doesn't count.
+        pk.banker = if preds.iter().any(|p| p.fixture == banker) { banker } else { 0 };
         pk.preds = preds;
         pk.commitment = [0; 32];
         emit!(PicksRevealed { league: pk.league, user: pk.user, gw: pk.gw });
         Ok(())
     }
 
+    /// The Joker (once a season per league): every point this gameweek counts double.
+    /// Played or taken back before the gameweek's first kickoff, on picks already in.
+    pub fn set_joker(ctx: Context<SetJoker>, gw: u16, on: bool) -> Result<()> {
+        require!(Clock::get()?.unix_timestamp < ctx.accounts.gameweek.locks_at, TerraceError::Closed);
+        let pk = &mut ctx.accounts.picks;
+        let ch = &mut ctx.accounts.chips;
+        require!(!pk.scored, TerraceError::Closed);
+        if on {
+            require!(ch.joker_gw == 0, TerraceError::AlreadyClaimed);
+            ch.joker_gw = gw;
+            pk.joker = true;
+        } else {
+            require!(ch.joker_gw == gw && pk.joker, TerraceError::BadParams);
+            ch.joker_gw = 0;
+            pk.joker = false;
+        }
+        emit!(JokerSet { league: pk.league, user: pk.user, gw, on });
+        Ok(())
+    }
+
     /// Permissionless. Remaining accounts: the fixture Question for each pred, in order.
-    /// Exact score 3 points, right result 1.
+    /// Exact score 3 points, right result 1; the Banker's pick counts double, and the Joker doubles it all.
     pub fn score_picks<'info>(ctx: Context<'_, '_, 'info, 'info, ScorePicks<'info>>) -> Result<()> {
         let pk = &mut ctx.accounts.picks;
         require!(!pk.scored, TerraceError::AlreadyClaimed);
@@ -563,15 +699,23 @@ pub mod terrace {
             let q: Account<Question> = Account::try_from(acc)?;
             require!(q.kind == KIND_FIXTURE && q.fixture_id == p.fixture, TerraceError::WrongQuestion);
             require!(q.is_final(), TerraceError::NotYet);
+            let mut pts = 0u32;
             if let Some((h, a)) = decode_score(q.outcome) {
                 if h == p.home && a == p.away {
-                    points += 3;
+                    pts = 3;
                     exact += 1;
                 } else if (h as i16 - a as i16).signum() == (p.home as i16 - p.away as i16).signum() {
-                    points += 1;
+                    pts = 1;
                     results += 1;
                 }
             }
+            if pk.banker != 0 && p.fixture == pk.banker {
+                pts *= 2;
+            }
+            points += pts;
+        }
+        if pk.joker {
+            points *= 2;
         }
         pk.scored = true;
         pk.points = points;
@@ -579,7 +723,59 @@ pub mod terrace {
         mb.points += points;
         mb.exact += exact;
         mb.results += results;
+        ctx.accounts.gameweek.scored += 1;
         emit!(PicksScored { league: pk.league, user: pk.user, gw: pk.gw, points });
+        Ok(())
+    }
+
+    /// Permissionless once every entry is scored. Pays the gameweek prize to the top scorer(s), split
+    /// evenly on a tie (any remainder, or the whole prize if nobody picked, goes back to the pot).
+    /// Remaining accounts: every Picks of the gameweek, then each winner's tUSD account in the order
+    /// their Picks appear.
+    pub fn pay_gameweek<'info>(ctx: Context<'_, '_, 'info, 'info, PayGameweek<'info>>) -> Result<()> {
+        let w = &mut ctx.accounts.gameweek;
+        let l = &mut ctx.accounts.league;
+        require!(!w.paid, TerraceError::AlreadyClaimed);
+        require!(w.scored == w.entries, TerraceError::NotYet);
+        let n = w.entries as usize;
+        require!(ctx.remaining_accounts.len() >= n, TerraceError::BadParams);
+        let mut users: Vec<(Pubkey, u32)> = Vec::with_capacity(n);
+        for acc in ctx.remaining_accounts[..n].iter() {
+            let pk: Account<Picks> = Account::try_from(acc)?;
+            require!(pk.league == l.key() && pk.gw == w.gw && pk.scored, TerraceError::BadParams);
+            require!(!users.iter().any(|(u, _)| *u == pk.user), TerraceError::BadParams);
+            users.push((pk.user, pk.points));
+        }
+        let top = users.iter().map(|(_, p)| *p).max().unwrap_or(0);
+        let winners: Vec<Pubkey> = if top == 0 { vec![] } else { users.iter().filter(|(_, p)| *p == top).map(|(u, _)| *u).collect() };
+        require!(ctx.remaining_accounts.len() == n + winners.len(), TerraceError::BadParams);
+        w.paid = true;
+        let prize = w.prize;
+        if winners.is_empty() || prize == 0 {
+            l.pot += prize;
+            emit!(GameweekPaid { league: l.key(), gw: w.gw, prize: 0, winners: 0 });
+            return Ok(());
+        }
+        let share = prize / winners.len() as u64;
+        l.pot += prize - share * winners.len() as u64;
+        let id = l.id.to_le_bytes();
+        let seeds: &[&[u8]] = &[b"league", &id, &[l.bump]];
+        for (winner, acc) in winners.iter().zip(ctx.remaining_accounts[n..].iter()) {
+            let to: Account<TokenAccount> = Account::try_from(acc)?;
+            require_keys_eq!(to.owner, *winner, TerraceError::Unauthorized);
+            require_keys_eq!(to.mint, ctx.accounts.league_vault.mint, TerraceError::BadParams);
+            if share > 0 {
+                token::transfer(
+                    CpiContext::new_with_signer(
+                        ctx.accounts.token_program.to_account_info(),
+                        Transfer { from: ctx.accounts.league_vault.to_account_info(), to: acc.clone(), authority: l.to_account_info() },
+                        &[seeds],
+                    ),
+                    share,
+                )?;
+            }
+        }
+        emit!(GameweekPaid { league: l.key(), gw: w.gw, prize, winners: winners.len() as u32 });
         Ok(())
     }
 
@@ -866,8 +1062,15 @@ pub struct Member {
 pub struct Gameweek {
     pub league: Pubkey,
     pub gw: u16,
+    /// First kickoff: sealed picks and the Joker lock here. Open picks lock match by match.
     pub locks_at: i64,
     pub bump: u8,
+    /// Prize for the gameweek's top scorer(s), reserved from the league pot when the gameweek is set.
+    pub prize: u64,
+    /// Members with picks in, and how many of those are scored.
+    pub entries: u32,
+    pub scored: u32,
+    pub paid: bool,
     #[max_len(10)]
     pub fixtures: Vec<u64>,
 }
@@ -889,8 +1092,43 @@ pub struct Picks {
     pub scored: bool,
     pub points: u32,
     pub bump: u8,
+    /// Banker: the fixture whose pick scores double (0 = none). Sealed picks commit to it.
+    pub banker: u64,
+    /// Joker played on this gameweek: every point doubles.
+    pub joker: bool,
+    /// Late Switch used on this gameweek.
+    pub switched: bool,
     #[max_len(10)]
     pub preds: Vec<Pred>,
+}
+
+/// A member's once-a-season chips in a league: the gameweek each was played on (0 = unused).
+#[account]
+#[derive(InitSpace)]
+pub struct Chips {
+    pub league: Pubkey,
+    pub user: Pubkey,
+    pub joker_gw: u16,
+    pub switch_gw: u16,
+    pub bump: u8,
+}
+
+/// A fan's Shield allowance for accas: one every SHIELD_EVERY weeks.
+#[account]
+#[derive(InitSpace)]
+pub struct ShieldPass {
+    pub user: Pubkey,
+    pub used: bool,
+    pub last_week: u32,
+    pub bump: u8,
+}
+
+/// Marks a shielded acca: it survives one wrong leg.
+#[account]
+#[derive(InitSpace)]
+pub struct Shield {
+    pub parlay: Pubkey,
+    pub bump: u8,
 }
 
 #[account]
@@ -1175,6 +1413,22 @@ pub struct GradeParlay<'info> {
     pub parlay: Account<'info, Parlay>,
     #[account(mut, seeds = [b"pot", parlay.week.to_le_bytes().as_ref()], bump = pot.bump)]
     pub pot: Account<'info, Pot>,
+    /// CHECK: the parlay's Shield PDA; shielded if it exists (owned by this program).
+    #[account(seeds = [b"shield", parlay.key().as_ref()], bump)]
+    pub shield: UncheckedAccount<'info>,
+}
+
+#[derive(Accounts)]
+pub struct ShieldParlay<'info> {
+    #[account(seeds = [b"parlay", parlay.id.to_le_bytes().as_ref()], bump = parlay.bump, has_one = owner)]
+    pub parlay: Account<'info, Parlay>,
+    #[account(init, payer = owner, space = 8 + Shield::INIT_SPACE, seeds = [b"shield", parlay.key().as_ref()], bump)]
+    pub shield: Account<'info, Shield>,
+    #[account(init_if_needed, payer = owner, space = 8 + ShieldPass::INIT_SPACE, seeds = [b"shields", owner.key().as_ref()], bump)]
+    pub pass: Account<'info, ShieldPass>,
+    #[account(mut)]
+    pub owner: Signer<'info>,
+    pub system_program: Program<'info, System>,
 }
 
 #[derive(Accounts)]
@@ -1267,7 +1521,7 @@ pub struct SubmitPicks<'info> {
     pub league: Account<'info, League>,
     #[account(seeds = [b"member", league.key().as_ref(), user.key().as_ref()], bump = member.bump)]
     pub member: Account<'info, Member>,
-    #[account(seeds = [b"gw", league.key().as_ref(), gw.to_le_bytes().as_ref()], bump = gameweek.bump)]
+    #[account(mut, seeds = [b"gw", league.key().as_ref(), gw.to_le_bytes().as_ref()], bump = gameweek.bump)]
     pub gameweek: Account<'info, Gameweek>,
     #[account(
         init_if_needed,
@@ -1277,9 +1531,29 @@ pub struct SubmitPicks<'info> {
         bump
     )]
     pub picks: Account<'info, Picks>,
+    #[account(
+        init_if_needed,
+        payer = user,
+        space = 8 + Chips::INIT_SPACE,
+        seeds = [b"chips", league.key().as_ref(), user.key().as_ref()],
+        bump
+    )]
+    pub chips: Account<'info, Chips>,
     #[account(mut)]
     pub user: Signer<'info>,
     pub system_program: Program<'info, System>,
+}
+
+#[derive(Accounts)]
+#[instruction(gw: u16)]
+pub struct SetJoker<'info> {
+    #[account(seeds = [b"gw", picks.league.as_ref(), gw.to_le_bytes().as_ref()], bump = gameweek.bump)]
+    pub gameweek: Account<'info, Gameweek>,
+    #[account(mut, seeds = [b"picks", picks.league.as_ref(), gw.to_le_bytes().as_ref(), user.key().as_ref()], bump = picks.bump)]
+    pub picks: Account<'info, Picks>,
+    #[account(mut, seeds = [b"chips", picks.league.as_ref(), user.key().as_ref()], bump = chips.bump)]
+    pub chips: Account<'info, Chips>,
+    pub user: Signer<'info>,
 }
 
 #[derive(Accounts)]
@@ -1297,8 +1571,21 @@ pub struct RevealPicks<'info> {
 pub struct ScorePicks<'info> {
     #[account(mut, seeds = [b"picks", picks.league.as_ref(), picks.gw.to_le_bytes().as_ref(), picks.user.as_ref()], bump = picks.bump)]
     pub picks: Account<'info, Picks>,
+    #[account(mut, seeds = [b"gw", picks.league.as_ref(), picks.gw.to_le_bytes().as_ref()], bump = gameweek.bump)]
+    pub gameweek: Account<'info, Gameweek>,
     #[account(mut, seeds = [b"member", picks.league.as_ref(), picks.user.as_ref()], bump = member.bump)]
     pub member: Account<'info, Member>,
+}
+
+#[derive(Accounts)]
+pub struct PayGameweek<'info> {
+    #[account(mut, seeds = [b"league", league.id.to_le_bytes().as_ref()], bump = league.bump)]
+    pub league: Account<'info, League>,
+    #[account(mut, seeds = [b"gw", league.key().as_ref(), gameweek.gw.to_le_bytes().as_ref()], bump = gameweek.bump)]
+    pub gameweek: Account<'info, Gameweek>,
+    #[account(mut, associated_token::mint = league_vault.mint, associated_token::authority = league)]
+    pub league_vault: Account<'info, TokenAccount>,
+    pub token_program: Program<'info, Token>,
 }
 
 #[derive(Accounts)]
@@ -1392,6 +1679,12 @@ pub struct PicksSubmitted { pub league: Pubkey, pub user: Pubkey, pub gw: u16, p
 pub struct PicksRevealed { pub league: Pubkey, pub user: Pubkey, pub gw: u16 }
 #[event]
 pub struct PicksScored { pub league: Pubkey, pub user: Pubkey, pub gw: u16, pub points: u32 }
+#[event]
+pub struct JokerSet { pub league: Pubkey, pub user: Pubkey, pub gw: u16, pub on: bool }
+#[event]
+pub struct GameweekPaid { pub league: Pubkey, pub gw: u16, pub prize: u64, pub winners: u32 }
+#[event]
+pub struct ParlayShielded { pub parlay: Pubkey, pub owner: Pubkey }
 #[event]
 pub struct Crowned { pub league: Pubkey, pub champion: Pubkey, pub pot: u64 }
 #[event]

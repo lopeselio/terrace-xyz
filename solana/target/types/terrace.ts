@@ -2488,7 +2488,7 @@ export type Terrace = {
       "name": "gradeParlay",
       "docs": [
         "Permissionless. Remaining accounts: (market, question) per leg, in order.",
-        "A void leg drops out; any losing leg loses the slip."
+        "A void leg drops out; any losing leg loses the slip, unless it's shielded: then one may lose."
       ],
       "discriminator": [
         175,
@@ -2542,6 +2542,28 @@ export type Terrace = {
                 "kind": "account",
                 "path": "parlay.week",
                 "account": "parlay"
+              }
+            ]
+          }
+        },
+        {
+          "name": "shield",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115,
+                  104,
+                  105,
+                  101,
+                  108,
+                  100
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "parlay"
               }
             ]
           }
@@ -2825,6 +2847,171 @@ export type Terrace = {
           "type": "string"
         }
       ]
+    },
+    {
+      "name": "payGameweek",
+      "docs": [
+        "Permissionless once every entry is scored. Pays the gameweek prize to the top scorer(s), split",
+        "evenly on a tie (any remainder, or the whole prize if nobody picked, goes back to the pot).",
+        "Remaining accounts: every Picks of the gameweek, then each winner's tUSD account in the order",
+        "their Picks appear."
+      ],
+      "discriminator": [
+        208,
+        74,
+        117,
+        132,
+        170,
+        6,
+        186,
+        47
+      ],
+      "accounts": [
+        {
+          "name": "league",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  108,
+                  101,
+                  97,
+                  103,
+                  117,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "league.id",
+                "account": "league"
+              }
+            ]
+          }
+        },
+        {
+          "name": "gameweek",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  103,
+                  119
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "league"
+              },
+              {
+                "kind": "account",
+                "path": "gameweek.gw",
+                "account": "gameweek"
+              }
+            ]
+          }
+        },
+        {
+          "name": "leagueVault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "account",
+                "path": "league"
+              },
+              {
+                "kind": "const",
+                "value": [
+                  6,
+                  221,
+                  246,
+                  225,
+                  215,
+                  101,
+                  161,
+                  147,
+                  217,
+                  203,
+                  225,
+                  70,
+                  206,
+                  235,
+                  121,
+                  172,
+                  28,
+                  180,
+                  133,
+                  237,
+                  95,
+                  91,
+                  55,
+                  145,
+                  58,
+                  140,
+                  245,
+                  133,
+                  126,
+                  255,
+                  0,
+                  169
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "league_vault.mint",
+                "account": "tokenAccount"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                140,
+                151,
+                37,
+                143,
+                78,
+                36,
+                137,
+                241,
+                187,
+                61,
+                16,
+                41,
+                20,
+                142,
+                13,
+                131,
+                11,
+                90,
+                19,
+                153,
+                218,
+                255,
+                16,
+                132,
+                4,
+                142,
+                123,
+                216,
+                219,
+                233,
+                248,
+                89
+              ]
+            }
+          }
+        },
+        {
+          "name": "tokenProgram",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": []
     },
     {
       "name": "placeParlay",
@@ -3356,6 +3543,10 @@ export type Terrace = {
           }
         },
         {
+          "name": "banker",
+          "type": "u64"
+        },
+        {
           "name": "salt",
           "type": {
             "array": [
@@ -3370,7 +3561,7 @@ export type Terrace = {
       "name": "scorePicks",
       "docs": [
         "Permissionless. Remaining accounts: the fixture Question for each pred, in order.",
-        "Exact score 3 points, right result 1."
+        "Exact score 3 points, right result 1; the Banker's pick counts double, and the Joker doubles it all."
       ],
       "discriminator": [
         87,
@@ -3417,6 +3608,31 @@ export type Terrace = {
           }
         },
         {
+          "name": "gameweek",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  103,
+                  119
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "picks.league",
+                "account": "picks"
+              },
+              {
+                "kind": "account",
+                "path": "picks.gw",
+                "account": "picks"
+              }
+            ]
+          }
+        },
+        {
           "name": "member",
           "writable": true,
           "pda": {
@@ -3451,7 +3667,9 @@ export type Terrace = {
     {
       "name": "setGameweek",
       "docs": [
-        "The owner sets a gameweek, or anyone executes a passed members' proposal for one."
+        "The owner sets a gameweek, or anyone executes a passed members' proposal for one.",
+        "`prize` comes out of the league pot now and goes to the gameweek's top scorer(s) once it's added up.",
+        "A gameweek can be changed until the first member picks."
       ],
       "discriminator": [
         106,
@@ -3540,6 +3758,124 @@ export type Terrace = {
           "type": {
             "vec": "u64"
           }
+        },
+        {
+          "name": "prize",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "setJoker",
+      "docs": [
+        "The Joker (once a season per league): every point this gameweek counts double.",
+        "Played or taken back before the gameweek's first kickoff, on picks already in."
+      ],
+      "discriminator": [
+        177,
+        7,
+        116,
+        124,
+        238,
+        241,
+        174,
+        228
+      ],
+      "accounts": [
+        {
+          "name": "gameweek",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  103,
+                  119
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "picks.league",
+                "account": "picks"
+              },
+              {
+                "kind": "arg",
+                "path": "gw"
+              }
+            ]
+          }
+        },
+        {
+          "name": "picks",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  105,
+                  99,
+                  107,
+                  115
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "picks.league",
+                "account": "picks"
+              },
+              {
+                "kind": "arg",
+                "path": "gw"
+              },
+              {
+                "kind": "account",
+                "path": "user"
+              }
+            ]
+          }
+        },
+        {
+          "name": "chips",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  104,
+                  105,
+                  112,
+                  115
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "picks.league",
+                "account": "picks"
+              },
+              {
+                "kind": "account",
+                "path": "user"
+              }
+            ]
+          }
+        },
+        {
+          "name": "user",
+          "signer": true
+        }
+      ],
+      "args": [
+        {
+          "name": "gw",
+          "type": "u16"
+        },
+        {
+          "name": "on",
+          "type": "bool"
         }
       ]
     },
@@ -3593,7 +3929,115 @@ export type Terrace = {
       ]
     },
     {
+      "name": "shieldParlay",
+      "docs": [
+        "Shield an acca before its first leg closes: it survives one wrong leg. One every SHIELD_EVERY weeks.",
+        "Remaining accounts: the leg markets, in order."
+      ],
+      "discriminator": [
+        69,
+        242,
+        218,
+        76,
+        97,
+        110,
+        82,
+        75
+      ],
+      "accounts": [
+        {
+          "name": "parlay",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  97,
+                  114,
+                  108,
+                  97,
+                  121
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "parlay.id",
+                "account": "parlay"
+              }
+            ]
+          }
+        },
+        {
+          "name": "shield",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115,
+                  104,
+                  105,
+                  101,
+                  108,
+                  100
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "parlay"
+              }
+            ]
+          }
+        },
+        {
+          "name": "pass",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115,
+                  104,
+                  105,
+                  101,
+                  108,
+                  100,
+                  115
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "owner"
+              }
+            ]
+          }
+        },
+        {
+          "name": "owner",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "parlay"
+          ]
+        },
+        {
+          "name": "systemProgram",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
       "name": "submitPicks",
+      "docs": [
+        "Open picks, locked match by match: a pick can change until its match kicks off, and with the",
+        "Late Switch (once a season) one pick can change up to 15 minutes after. `banker` (a fixture in",
+        "`preds`, or 0) scores double and can move until either match kicks off.",
+        "Remaining accounts: the resolver Fixture of every gameweek fixture, in gameweek order."
+      ],
       "discriminator": [
         206,
         186,
@@ -3656,6 +4100,7 @@ export type Terrace = {
         },
         {
           "name": "gameweek",
+          "writable": true,
           "pda": {
             "seeds": [
               {
@@ -3707,6 +4152,32 @@ export type Terrace = {
           }
         },
         {
+          "name": "chips",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  104,
+                  105,
+                  112,
+                  115
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "league"
+              },
+              {
+                "kind": "account",
+                "path": "user"
+              }
+            ]
+          }
+        },
+        {
           "name": "user",
           "writable": true,
           "signer": true
@@ -3730,13 +4201,17 @@ export type Terrace = {
               }
             }
           }
+        },
+        {
+          "name": "banker",
+          "type": "u64"
         }
       ]
     },
     {
       "name": "submitSealedPicks",
       "docs": [
-        "Picks hidden until the gameweek locks: commitment = sha256(borsh(preds) ++ salt)."
+        "Picks hidden until the gameweek locks: commitment = sha256(borsh(preds) ++ banker_le ++ salt)."
       ],
       "discriminator": [
         107,
@@ -3800,6 +4275,7 @@ export type Terrace = {
         },
         {
           "name": "gameweek",
+          "writable": true,
           "pda": {
             "seeds": [
               {
@@ -3842,6 +4318,32 @@ export type Terrace = {
               {
                 "kind": "arg",
                 "path": "gw"
+              },
+              {
+                "kind": "account",
+                "path": "user"
+              }
+            ]
+          }
+        },
+        {
+          "name": "chips",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  104,
+                  105,
+                  112,
+                  115
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "league"
               },
               {
                 "kind": "account",
@@ -4003,6 +4505,19 @@ export type Terrace = {
         137,
         138,
         164
+      ]
+    },
+    {
+      "name": "chips",
+      "discriminator": [
+        33,
+        75,
+        225,
+        138,
+        33,
+        129,
+        127,
+        22
       ]
     },
     {
@@ -4186,6 +4701,32 @@ export type Terrace = {
         118,
         127
       ]
+    },
+    {
+      "name": "shield",
+      "discriminator": [
+        122,
+        210,
+        171,
+        132,
+        124,
+        235,
+        186,
+        248
+      ]
+    },
+    {
+      "name": "shieldPass",
+      "discriminator": [
+        229,
+        85,
+        187,
+        210,
+        197,
+        222,
+        254,
+        153
+      ]
     }
   ],
   "events": [
@@ -4281,6 +4822,19 @@ export type Terrace = {
       ]
     },
     {
+      "name": "gameweekPaid",
+      "discriminator": [
+        176,
+        15,
+        152,
+        183,
+        209,
+        233,
+        43,
+        236
+      ]
+    },
+    {
       "name": "gameweekSet",
       "discriminator": [
         152,
@@ -4291,6 +4845,19 @@ export type Terrace = {
         222,
         133,
         90
+      ]
+    },
+    {
+      "name": "jokerSet",
+      "discriminator": [
+        207,
+        255,
+        81,
+        148,
+        148,
+        69,
+        159,
+        82
       ]
     },
     {
@@ -4356,6 +4923,19 @@ export type Terrace = {
         107,
         101,
         71
+      ]
+    },
+    {
+      "name": "parlayShielded",
+      "discriminator": [
+        243,
+        235,
+        182,
+        177,
+        72,
+        71,
+        224,
+        25
       ]
     },
     {
@@ -4567,6 +5147,37 @@ export type Terrace = {
                 3
               ]
             }
+          }
+        ]
+      }
+    },
+    {
+      "name": "chips",
+      "docs": [
+        "A member's once-a-season chips in a league: the gameweek each was played on (0 = unused)."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "league",
+            "type": "pubkey"
+          },
+          {
+            "name": "user",
+            "type": "pubkey"
+          },
+          {
+            "name": "jokerGw",
+            "type": "u16"
+          },
+          {
+            "name": "switchGw",
+            "type": "u16"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
           }
         ]
       }
@@ -4870,6 +5481,9 @@ export type Terrace = {
           },
           {
             "name": "locksAt",
+            "docs": [
+              "First kickoff: sealed picks and the Joker lock here. Open picks lock match by match."
+            ],
             "type": "i64"
           },
           {
@@ -4877,10 +5491,56 @@ export type Terrace = {
             "type": "u8"
           },
           {
+            "name": "prize",
+            "docs": [
+              "Prize for the gameweek's top scorer(s), reserved from the league pot when the gameweek is set."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "entries",
+            "docs": [
+              "Members with picks in, and how many of those are scored."
+            ],
+            "type": "u32"
+          },
+          {
+            "name": "scored",
+            "type": "u32"
+          },
+          {
+            "name": "paid",
+            "type": "bool"
+          },
+          {
             "name": "fixtures",
             "type": {
               "vec": "u64"
             }
+          }
+        ]
+      }
+    },
+    {
+      "name": "gameweekPaid",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "league",
+            "type": "pubkey"
+          },
+          {
+            "name": "gw",
+            "type": "u16"
+          },
+          {
+            "name": "prize",
+            "type": "u64"
+          },
+          {
+            "name": "winners",
+            "type": "u32"
           }
         ]
       }
@@ -4901,6 +5561,30 @@ export type Terrace = {
           {
             "name": "locksAt",
             "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "jokerSet",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "league",
+            "type": "pubkey"
+          },
+          {
+            "name": "user",
+            "type": "pubkey"
+          },
+          {
+            "name": "gw",
+            "type": "u16"
+          },
+          {
+            "name": "on",
+            "type": "bool"
           }
         ]
       }
@@ -5269,6 +5953,22 @@ export type Terrace = {
       }
     },
     {
+      "name": "parlayShielded",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "parlay",
+            "type": "pubkey"
+          },
+          {
+            "name": "owner",
+            "type": "pubkey"
+          }
+        ]
+      }
+    },
+    {
       "name": "picks",
       "type": {
         "kind": "struct",
@@ -5305,6 +6005,27 @@ export type Terrace = {
           {
             "name": "bump",
             "type": "u8"
+          },
+          {
+            "name": "banker",
+            "docs": [
+              "Banker: the fixture whose pick scores double (0 = none). Sealed picks commit to it."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "joker",
+            "docs": [
+              "Joker played on this gameweek: every point doubles."
+            ],
+            "type": "bool"
+          },
+          {
+            "name": "switched",
+            "docs": [
+              "Late Switch used on this gameweek."
+            ],
+            "type": "bool"
           },
           {
             "name": "preds",
@@ -5737,6 +6458,52 @@ export type Terrace = {
           {
             "name": "ciphertext",
             "type": "bytes"
+          }
+        ]
+      }
+    },
+    {
+      "name": "shield",
+      "docs": [
+        "Marks a shielded acca: it survives one wrong leg."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "parlay",
+            "type": "pubkey"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "shieldPass",
+      "docs": [
+        "A fan's Shield allowance for accas: one every SHIELD_EVERY weeks."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "user",
+            "type": "pubkey"
+          },
+          {
+            "name": "used",
+            "type": "bool"
+          },
+          {
+            "name": "lastWeek",
+            "type": "u32"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
           }
         ]
       }
