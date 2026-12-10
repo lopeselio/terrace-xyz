@@ -62,12 +62,21 @@ async function main() {
   ok(capped, "faucet is capped per fan");
 
   console.log("fixture + markets");
-  const FIX = 1557424, kickoff = now() + 25;
+  const FIX = 1557424, kickoff = now() + 40;
   const fixture = pda(R, Buffer.from("fixture"), le64(FIX));
   await resolver.methods.upsertFixture(new BN(FIX), 39, 2026, 40, 50, new BN(kickoff))
     .accounts({ reporter: reporters[0].publicKey }).signers([reporters[0]]).rpc();
   const fxQ = pda(R, Buffer.from("question"), fxId(FIX));
   await resolver.methods.createQuestion([...fxId(FIX)], 0, new BN(FIX), new BN(kickoff), "FT score")
+    .accounts({ payer: admin.publicKey }).rpc();
+  // A second match, kicking off much later: its pick stays open after the first kicks off.
+  const FIX2 = 1557425, kickoff2 = kickoff + 900;
+  const fixture2 = pda(R, Buffer.from("fixture"), le64(FIX2));
+  await resolver.methods.upsertFixture(new BN(FIX2), 39, 2026, 60, 70, new BN(kickoff2))
+    .accounts({ reporter: reporters[0].publicKey }).signers([reporters[0]]).rpc();
+  const fxQ2 = pda(R, Buffer.from("question"), fxId(FIX2));
+  // (The question opens at the first kickoff so this test can settle it without waiting 15 minutes.)
+  await resolver.methods.createQuestion([...fxId(FIX2)], 0, new BN(FIX2), new BN(kickoff), "FT score")
     .accounts({ payer: admin.publicKey }).rpc();
 
   const market = (id: number) => pda(T, Buffer.from("market"), le64(id));
@@ -118,8 +127,23 @@ async function main() {
     .remainingAccounts([resultMkt, takeMkt].map((pubkey) => ({ pubkey, isSigner: false, isWritable: false })))
     .signers([carol]).rpc();
 
+  // Carol's second acca has a losing leg (away win), so she shields it.
+  const legsOf = (ms: PublicKey[]) => ms.map((pubkey) => ({ pubkey, isSigner: false, isWritable: false }));
+  await terrace.methods.placeParlay(week, [{ market: resultMkt, side: 2 }, { market: takeMkt, side: 0 }], new BN(4e6))
+    .accounts({ usdMint: mint, userUsd: usd(carol.publicKey), owner: carol.publicKey })
+    .remainingAccounts(legsOf([resultMkt, takeMkt])).signers([carol]).rpc();
+  const parlay1 = pda(T, Buffer.from("parlay"), le64(1));
+  await terrace.methods.shieldParlay().accounts({ parlay: parlay1, owner: carol.publicKey }).remainingAccounts(legsOf([resultMkt, takeMkt])).signers([carol]).rpc();
+  await terrace.methods.placeParlay(week, [{ market: resultMkt, side: 2 }, { market: takeMkt, side: 1 }], new BN(1e6))
+    .accounts({ usdMint: mint, userUsd: usd(carol.publicKey), owner: carol.publicKey })
+    .remainingAccounts(legsOf([resultMkt, takeMkt])).signers([carol]).rpc();
+  const parlay2 = pda(T, Buffer.from("parlay"), le64(2));
+  let twice = false;
+  try { await terrace.methods.shieldParlay().accounts({ parlay: parlay2, owner: carol.publicKey }).remainingAccounts(legsOf([resultMkt, takeMkt])).signers([carol]).rpc(); } catch { twice = true; }
+  ok(twice, "one Shield every four weeks");
+
   const league = pda(T, Buffer.from("league"), le64(0));
-  await terrace.methods.createLeague("Sunday League", true, [...sha(Buffer.from("KOP"))], new BN(2e6), false, new BN(now() + 40))
+  await terrace.methods.createLeague("Sunday League", true, [...sha(Buffer.from("KOP"))], new BN(2e6), false, new BN(now() + 60))
     .accounts({ usdMint: mint, owner: alice.publicKey }).signers([alice]).rpc();
   for (const u of [alice, bob]) {
     await terrace.methods.joinLeague("KOP").accounts({ league, leagueVault: usd(league), userUsd: usd(u.publicKey), user: u.publicKey }).signers([u]).rpc();
@@ -127,15 +151,40 @@ async function main() {
   let wrong = false;
   try { await terrace.methods.joinLeague("nope").accounts({ league, leagueVault: usd(league), userUsd: usd(carol.publicKey), user: carol.publicKey }).signers([carol]).rpc(); } catch { wrong = true; }
   ok(wrong, "private league needs the invite code");
-  await terrace.methods.setGameweek(1, new BN(kickoff), [new BN(FIX)])
+  const fails = async (p: Promise<unknown>) => { try { await p; return false; } catch { return true; } };
+  // Pot $4; $2 of it is this gameweek's prize.
+  ok(await fails(terrace.methods.setGameweek(1, new BN(kickoff), [new BN(FIX), new BN(FIX2)], new BN(5e6))
+    .accounts({ league, proposal: null, signer: alice.publicKey }).signers([alice]).rpc()), "a prize can't exceed the pot");
+  await terrace.methods.setGameweek(1, new BN(kickoff), [new BN(FIX), new BN(FIX2)], new BN(2e6))
     .accounts({ league, proposal: null, signer: alice.publicKey }).signers([alice]).rpc();
+  ok((await terrace.account.league.fetch(league)).pot.toNumber() === 2e6, "the gameweek prize is set aside from the pot");
+  const gwPda = pda(T, Buffer.from("gw"), league.toBuffer(), le16(1));
   const picks = (u: PublicKey) => pda(T, Buffer.from("picks"), league.toBuffer(), le16(1), u.toBuffer());
   const member = (u: PublicKey) => pda(T, Buffer.from("member"), league.toBuffer(), u.toBuffer());
-  await terrace.methods.submitPicks(1, [{ fixture: new BN(FIX), home: 2, away: 1 }]).accounts({ league, user: alice.publicKey }).signers([alice]).rpc();
-  await terrace.methods.submitPicks(1, [{ fixture: new BN(FIX), home: 0, away: 2 }]).accounts({ league, user: bob.publicKey }).signers([bob]).rpc();
+  const fixtures = legsOf([fixture, fixture2]);
+  const pick = (u: Keypair, a: [number, number], b: [number, number], banker: number) =>
+    terrace.methods.submitPicks(1, [{ fixture: new BN(FIX), home: a[0], away: a[1] }, { fixture: new BN(FIX2), home: b[0], away: b[1] }], new BN(banker))
+      .accounts({ league, user: u.publicKey }).remainingAccounts(fixtures).signers([u]).rpc();
+  await pick(alice, [2, 1], [0, 0], FIX); // banker on the first match
+  await pick(bob, [0, 2], [0, 0], 0);
+  ok(await fails(pick(alice, [2, 1], [0, 0], 999)), "the banker must be one of your picks");
+  ok(await fails(terrace.methods.setGameweek(1, new BN(kickoff), [new BN(FIX)], new BN(0))
+    .accounts({ league, proposal: null, signer: alice.publicKey }).signers([alice]).rpc()), "a gameweek is fixed once picks are in");
+  await terrace.methods.setJoker(1, true).accounts({ picks: picks(bob.publicKey), user: bob.publicKey }).signers([bob]).rpc();
+  ok((await terrace.account.picks.fetch(picks(bob.publicKey))).joker, "bob plays his joker before kick-off");
 
   console.log("kickoff passes; reveal + resolution");
   while ((await conn.getBlockTime(await conn.getSlot()))! < kickoff + 1) await sleep(1000);
+  // Match by match: the second match hasn't started, so its pick is still free to change.
+  await pick(alice, [2, 1], [1, 1], FIX);
+  ok((await terrace.account.picks.fetch(picks(alice.publicKey))).preds[1].home === 1, "a pick changes freely until its own match kicks off");
+  ok(await fails(pick(alice, [2, 1], [1, 1], FIX2)), "the banker can't move once its match has kicked off");
+  // Late Switch: bob changes his first-match pick after kick-off, once.
+  await pick(bob, [2, 1], [0, 0], 0);
+  const bp = await terrace.account.picks.fetch(picks(bob.publicKey));
+  ok(bp.switched && bp.preds[0].home === 2, "Late Switch: one started pick changes within 15 minutes");
+  ok(await fails(pick(bob, [3, 1], [0, 0], 0)), "Late Switch is once a season");
+  ok(await fails(terrace.methods.setJoker(1, false).accounts({ picks: picks(bob.publicKey), user: bob.publicKey }).signers([bob]).rpc()), "the joker is locked at the first kick-off");
   await terrace.methods.reveal(0, [...salt]).accounts({ market: takeMkt, position: pda(T, Buffer.from("pos"), takeMkt.toBuffer(), carol.publicKey.toBuffer()), signer: admin.publicKey }).rpc();
   ok((await terrace.account.market.fetch(takeMkt)).pools[0].toNumber() === 10e6, "reveal authority opens the sealed pick after kickoff");
 
@@ -147,6 +196,8 @@ async function main() {
   ok((await resolver.account.question.fetch(fxQ)).state === 0, "one vote is not a quorum");
   await vote(fxQ, reporters[1], SCORE(2, 1));
   ok((await resolver.account.question.fetch(fxQ)).state === 1, "quorum proposes 2–1");
+  await vote(fxQ2, reporters[0], SCORE(1, 1));
+  await vote(fxQ2, reporters[1], SCORE(1, 1));
   // Take: reporters wrongly propose NO, someone disputes, escalation says YES.
   await vote(takeQ, reporters[0], NO);
   await vote(takeQ, reporters[1], NO);
@@ -199,6 +250,7 @@ async function main() {
   ok(tooSoon, "cannot finalize inside the dispute window");
   { const p = (await resolver.account.question.fetch(fxQ)).proposedAt.toNumber(); while ((await conn.getBlockTime(await conn.getSlot()))! < p + 16) await sleep(1000); }
   await resolver.methods.finalize().accounts({ question: fxQ }).rpc();
+  await resolver.methods.finalize().accounts({ question: fxQ2 }).rpc();
   ok((await resolver.account.question.fetch(fxQ)).state === 3, "fixture final after the window");
 
   console.log("payouts");
@@ -219,19 +271,35 @@ async function main() {
   await terrace.methods.gradeParlay().accounts({ parlay })
     .remainingAccounts([resultMkt, fxQ, takeMkt, takeQ].map((pubkey) => ({ pubkey, isSigner: false, isWritable: false }))).rpc();
   ok((await terrace.account.parlay.fetch(parlay)).status === 1, "carol's acca is graded a winner");
+  const legQs = legsOf([resultMkt, fxQ, takeMkt, takeQ]);
+  await terrace.methods.gradeParlay().accounts({ parlay: parlay1 }).remainingAccounts(legQs).rpc();
+  ok((await terrace.account.parlay.fetch(parlay1)).status === 1, "the shielded acca survives one wrong leg");
+  await terrace.methods.gradeParlay().accounts({ parlay: parlay2 }).remainingAccounts(legQs).rpc();
+  ok((await terrace.account.parlay.fetch(parlay2)).status === 2, "an unshielded acca with a wrong leg loses");
 
   for (const u of [alice, bob]) {
-    await terrace.methods.scorePicks().accounts({ picks: picks(u.publicKey), member: member(u.publicKey) })
-      .remainingAccounts([{ pubkey: fxQ, isSigner: false, isWritable: false }]).rpc();
+    await terrace.methods.scorePicks().accounts({ picks: picks(u.publicKey), gameweek: gwPda, member: member(u.publicKey) })
+      .remainingAccounts(legsOf([fxQ, fxQ2])).rpc();
   }
-  ok((await terrace.account.member.fetch(member(alice.publicKey))).points === 3, "exact score is worth 3");
+  // Alice: 2–1 exact (3) on her banker ×2 = 6, plus 1–1 exact 3 = 9.
+  ok((await terrace.account.member.fetch(member(alice.publicKey))).points === 9, "banker doubles its pick: alice 9");
+  // Bob: switched to 2–1 exact (3), 0–0 right result (1), joker ×2 = 8.
+  ok((await terrace.account.member.fetch(member(bob.publicKey))).points === 8, "joker doubles the gameweek: bob 8");
+  let a1 = await bal(alice.publicKey);
+  ok(await fails(terrace.methods.payGameweek().accounts({ league, gameweek: gwPda, leagueVault: usd(league) })
+    .remainingAccounts(legsOf([picks(alice.publicKey), picks(bob.publicKey), usd(bob.publicKey)])).rpc()), "the prize can't go to the wrong fan");
+  await terrace.methods.payGameweek().accounts({ league, gameweek: gwPda, leagueVault: usd(league) })
+    .remainingAccounts([...legsOf([picks(alice.publicKey), picks(bob.publicKey)]), { pubkey: usd(alice.publicKey), isSigner: false, isWritable: true }]).rpc();
+  ok((await bal(alice.publicKey)) - a1 === 2, "the gameweek's top scorer takes its $2 prize");
+  ok(await fails(terrace.methods.payGameweek().accounts({ league, gameweek: gwPda, leagueVault: usd(league) })
+    .remainingAccounts([...legsOf([picks(alice.publicKey), picks(bob.publicKey)]), { pubkey: usd(alice.publicKey), isSigner: false, isWritable: true }]).rpc()), "a gameweek pays once");
   await sleep(Math.max(0, (now() + 1 - (now())) * 1000));
   const lg = await terrace.account.league.fetch(league);
   while ((await conn.getBlockTime(await conn.getSlot()))! < lg.seasonEnd.toNumber() + 1) await sleep(1000);
   a0 = await bal(alice.publicKey);
   await terrace.methods.crown().accounts({ league, leagueVault: usd(league), championUsd: usd(alice.publicKey) })
     .remainingAccounts([alice, bob].map((u) => ({ pubkey: member(u.publicKey), isSigner: false, isWritable: false }))).rpc();
-  ok((await bal(alice.publicKey)) - a0 === 4, "champion takes the league pot");
+  ok((await bal(alice.publicKey)) - a0 === 2, "champion takes what's left of the league pot");
   console.log("\nall green");
 }
 
