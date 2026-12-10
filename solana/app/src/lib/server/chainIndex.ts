@@ -161,7 +161,14 @@ export const resetForTests = () => {
 };
 
 /** Fixtures seeded on the resolver (by the reporter node), as numbers. Replaces TerraceOracle.fixtureIds. */
-export async function fixtureIds(): Promise<number[]> {
+export async function fixtureIds(window?: { pastH?: number; aheadH?: number }): Promise<number[]> {
   const chain = await getChain();
-  return chain.fixtures.map((f) => f.fixtureId);
+  if (!window) return chain.fixtures.map((f) => f.fixtureId);
+  const now = Date.now() / 1000;
+  const from = now - (window.pastH ?? 0) * 3600;
+  const to = window.aheadH === undefined ? Infinity : now + window.aheadH * 3600;
+  return chain.fixtures.filter((f) => f.kickoff >= from && f.kickoff <= to).map((f) => f.fixtureId);
 }
+
+/** What the match list shows: yesterday's results through the coming days. Older fixtures stay on chain but cost API calls. */
+export const listedFixtureIds = () => fixtureIds({ pastH: 36 });
