@@ -3555,7 +3555,8 @@
       "name": "score_picks",
       "docs": [
         "Permissionless. Remaining accounts: the fixture Question for each pred, in order.",
-        "Exact score 3 points, right result 1; the Banker's pick counts double, and the Joker doubles it all."
+        "Exact score 3 points, right result 1; the Banker's pick counts double, and the Joker doubles it all.",
+        "A sealed entry never opened scores zero once SEALED_FALLBACK has passed (no remaining accounts)."
       ],
       "discriminator": [
         87,

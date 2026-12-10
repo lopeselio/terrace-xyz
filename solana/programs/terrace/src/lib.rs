@@ -24,6 +24,8 @@ pub const PARLAY_FALLBACK: i64 = 7 * 86_400;
 pub const LATE_SWITCH: i64 = 15 * 60;
 /// Shield: one shielded acca per this many weeks per fan.
 pub const SHIELD_EVERY: u32 = 4;
+/// A sealed entry still unopened this long after its gameweek locked scores zero, so the prize can pay.
+pub const SEALED_FALLBACK: i64 = 7 * 86_400;
 
 pub const TAKE: u8 = 0;
 pub const RESULT: u8 = 1;
@@ -687,10 +689,19 @@ pub mod terrace {
 
     /// Permissionless. Remaining accounts: the fixture Question for each pred, in order.
     /// Exact score 3 points, right result 1; the Banker's pick counts double, and the Joker doubles it all.
+    /// A sealed entry never opened scores zero once SEALED_FALLBACK has passed (no remaining accounts).
     pub fn score_picks<'info>(ctx: Context<'_, '_, 'info, 'info, ScorePicks<'info>>) -> Result<()> {
         let pk = &mut ctx.accounts.picks;
         require!(!pk.scored, TerraceError::AlreadyClaimed);
-        require!(pk.commitment == [0; 32], TerraceError::NotYet);
+        if pk.commitment != [0; 32] {
+            let now = Clock::get()?.unix_timestamp;
+            require!(now >= ctx.accounts.gameweek.locks_at + SEALED_FALLBACK, TerraceError::NotYet);
+            pk.scored = true;
+            pk.points = 0;
+            ctx.accounts.gameweek.scored += 1;
+            emit!(PicksScored { league: pk.league, user: pk.user, gw: pk.gw, points: 0 });
+            return Ok(());
+        }
         require!(ctx.remaining_accounts.len() == pk.preds.len(), TerraceError::BadParams);
         let mut points = 0u32;
         let mut exact = 0u16;
