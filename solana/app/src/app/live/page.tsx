@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import { GameDay } from "@/components/GameDay";
 import { fanName } from "@/lib/names";
+import { isPubkey } from "@/lib/jupiter";
 
 type Props = { searchParams: Promise<{ fan?: string }> };
-const valid = (fan?: string) => (fan && /^0x[0-9a-fA-F]{40}$/.test(fan) ? fan : undefined);
+const valid = (fan?: string) => (isPubkey(fan) ? fan : undefined);
 
 /** A shared game day unfurls as that fan's matchday card. */
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {

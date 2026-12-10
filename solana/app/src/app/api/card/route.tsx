@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { ImageResponse } from "next/og";
 import { matchday, type Matchday } from "@/lib/server/matchday";
 import { font } from "@/lib/server/og";
+import { isPubkey } from "@/lib/jupiter";
 
 /*
  * A fan's matchday card, the link preview for /live?fan=…: their record today in big type, then the
@@ -32,7 +33,7 @@ function headline(d: Matchday): { big: string; small: string } {
 
 export async function GET(req: Request) {
   const fan = new URL(req.url).searchParams.get("fan") ?? "";
-  if (!/^0x[0-9a-fA-F]{40}$/.test(fan)) return new Response("fan required", { status: 400 });
+  if (!isPubkey(fan)) return new Response("fan required", { status: 400 });
   const [d, cond, body] = await Promise.all([matchday(fan), font("Barlow Condensed", 800), font("Barlow", 600)]);
   const fonts = [
     ...(cond ? [{ name: "Cond", data: cond, weight: 800 as const }] : []),
