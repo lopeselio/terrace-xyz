@@ -80,10 +80,11 @@ export function RulesEditor({ rules, onChange, governed, isPrivate }: { rules: R
 export function rulesLines(r: Rules, o: { governed: boolean; isPrivate: boolean }): string[] {
   return [
     `Exact score ${pts(r.exactPoints)}, right result ${r.resultPoints ? pts(r.resultPoints) : "nothing"}`,
-    `Featured takes ${pts(r.featuredPoints)}`,
-    r.jokers ? "Jokers on: double one gameweek a season" : "No jokers",
+    "Head-to-head: one league mate each gameweek, a win 3 pts, a draw 1",
+    "Featured take: the group votes in one chat take a week to back together",
+    ...(r.jokers ? ["Jokers on: double one gameweek a season"] : []),
     o.isPrivate ? "Picks sealed until the gameweek ends" : r.sealedPicks ? "Picks sealed until kick-off" : "Picks visible to everyone",
-    ...(o.governed ? [`Votes stay open ${period(r.votingPeriod)}, ${r.quorumPct}% must vote`] : []),
+    ...(o.governed ? [`Votes stay open ${period(r.votingPeriod)}; more yes than no passes`] : []),
   ];
 }
 

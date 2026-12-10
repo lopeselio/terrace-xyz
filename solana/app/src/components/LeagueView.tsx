@@ -711,7 +711,7 @@ export function LeagueView({ leagueId, code: codeFromLink, fresh }: { leagueId: 
                 <>
                   <div className="sec-hd" style={{ marginTop: 18 }}><h3>Feature a take</h3></div>
                   <div className="umeta" style={{ marginTop: -4, marginBottom: 10 }}>
-                    Pick a chat take on gameweek {gw}&apos;s matches. If the group votes it in, everyone who backs the right side gets <b>{rules.featuredPoints} table points</b> instead of 1.
+                    Pick a chat take on gameweek {gw}&apos;s matches. If the group votes it in, it&apos;s the league&apos;s take of the week: pinned here for everyone to back.
                   </div>
                   {featurable.length === 0 && featuredTakes.length === 0 && (
                     <div className="card" style={{ padding: 12 }}>
@@ -725,7 +725,7 @@ export function LeagueView({ leagueId, code: codeFromLink, fresh }: { leagueId: 
                         <div className="lg-take">“{t.question.text}”</div>
                         <div className="umeta">{matchName(t)}</div>
                       </div>
-                      <Badge tone="flash" icon="bolt">Featured · {rules.featuredPoints} pts</Badge>
+                      <Badge tone="flash" icon="bolt">Take of the week</Badge>
                     </div>
                   ))}
                   {featurable.map((t) => (
