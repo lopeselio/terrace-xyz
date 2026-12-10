@@ -6,6 +6,7 @@ import { BetSheet, type BetPick } from "./BetSheet";
 import { FixtureCard, kickoffDay, kickoffTime } from "./FixtureCard";
 import { FINISHED } from "./MatchRow";
 import { Header, shareLink } from "./Header";
+import { HowSettled } from "./HowSettled";
 import { Icon } from "./Icon";
 import { MarketCard, fixtureOf, marketOdds, marketPick, marketTitle, useOpenMarkets, type OpenMarket } from "./MarketCard";
 import { OnboardingPanel } from "./Onboarding";
@@ -213,7 +214,7 @@ function MatchBoard({ g, busy, onCollect, children }: { g: MatchGroup; busy: str
         g.score && <div className="gd-score"><span className="sc">{g.score.home}–{g.score.away}</span></div>
       )}
       <div className="gd-positions">
-        {positions.map((p) => <PositionLine key={p.key} p={p} busy={busy === p.key} onCollect={onCollect && (() => onCollect(p))} />)}
+        {positions.map((p) => <PositionLine key={p.key} p={p} home={m?.home.name} away={m?.away.name} busy={busy === p.key} onCollect={onCollect && (() => onCollect(p))} />)}
       </div>
       {children}
       {(g.staked > 0 || g.ifEndsNow !== null) && (
@@ -226,7 +227,7 @@ function MatchBoard({ g, busy, onCollect, children }: { g: MatchGroup; busy: str
   );
 }
 
-function PositionLine({ p, busy, onCollect }: { p: Position; busy: boolean; onCollect?: () => void }) {
+function PositionLine({ p, home, away, busy, onCollect }: { p: Position; home?: string; away?: string; busy: boolean; onCollect?: () => void }) {
   const s = STANDING[p.standing];
   const amount =
     p.kind === "leg" ? ""
@@ -251,6 +252,7 @@ function PositionLine({ p, busy, onCollect }: { p: Position; busy: boolean; onCo
           {busy ? "One moment…" : p.standing === "won" ? `Collect ${money(p.returns ?? p.stake)}` : `Get my ${money(p.stake)} back`}
         </button>
       )}
+      {(p.standing === "won" || p.standing === "lost" || p.standing === "refund") && <HowSettled address={p.question.address} home={home} away={away} />}
     </div>
   );
 }

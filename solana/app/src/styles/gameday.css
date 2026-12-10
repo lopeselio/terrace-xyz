@@ -47,3 +47,13 @@
 .gd-inplay .gd-k { display: flex; align-items: center; gap: 4px; color: var(--amber-ink); margin-bottom: 6px; }
 .gd-inplay-row { display: flex; align-items: center; gap: 6px; padding: 5px 0; }
 .gd-inplay-t { flex: 1; min-width: 0; font-size: 13px; font-weight: 600; }
+
+/* How was this settled? (under a finished bet) */
+.how-settled { grid-column: 1 / -1; }
+.how-settled-toggle { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; color: var(--ink-3); padding: 2px 0; }
+.how-settled-body { margin-top: 6px; padding: 10px 12px; border-radius: 12px; background: var(--sunken); }
+.how-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; font-size: 13px; line-height: 1.4; color: var(--ink-2); }
+.how-list li { display: grid; grid-template-columns: 16px 1fr; gap: 8px; align-items: start; }
+.how-list li svg { margin-top: 2px; color: var(--ink-3); }
+.how-muted { margin: 0; font-size: 13px; color: var(--ink-3); }
+.how-proof { display: inline-block; margin-top: 8px; font-size: 12px; color: var(--ink-3); text-decoration: underline; text-underline-offset: 2px; }
