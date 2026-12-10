@@ -100,7 +100,7 @@ const league = P.league(0);
 await adminGame.methods.createLeague("E2E", false, Array(32).fill(0), new BN(0), true, new BN(now() + 3600))
   .accountsPartial({ league, leagueVault: ata(league, g.usdMint), usdMint: g.usdMint, owner: admin.publicKey }).rpc();
 await fanGame.methods.joinLeague("").accountsPartial({ league, member: P.member(league, fan.publicKey), leagueVault: ata(league, g.usdMint), userUsd: fanUsd, user: fan.publicKey }).rpc();
-await adminGame.methods.setGameweek(1, new BN(kickoff), [new BN(FIX)]).accountsPartial({ league, gameweek: P.gameweek(league, 1), proposal: null, signer: admin.publicKey }).rpc();
+await adminGame.methods.setGameweek(1, new BN(kickoff), [new BN(FIX)], new BN(0)).accountsPartial({ league, gameweek: P.gameweek(league, 1), proposal: null, signer: admin.publicKey }).rpc();
 const picks = { preds: [{ fixture: BigInt(FIX), home: 2, away: 1 }], salt: crypto.getRandomValues(new Uint8Array(32)) };
 const picksBox = sealed.sealPicks(sealed.revealPublicKey(revealSecret), picks, (n) => crypto.getRandomValues(new Uint8Array(n)));
 await fanGame.methods.submitSealedPicks(1, Array.from(sealed.picksCommitment(picks)), Buffer.from(picksBox))

@@ -2,7 +2,7 @@
  * Game jobs on the terrace program: standard markets for new fixtures, sealed reveals, and
  * permissionless grading (parlays, league picks).
  */
-import { ASSOCIATED_TOKEN_PROGRAM_ID, TOKEN_PROGRAM_ID } from "@solana/spl-token";
+import { ASSOCIATED_TOKEN_PROGRAM_ID, createAssociatedTokenAccountIdempotentInstruction, TOKEN_PROGRAM_ID } from "@solana/spl-token";
 import { BN } from "@coral-xyz/anchor";
 import { PublicKey, SystemProgram } from "@solana/web3.js";
 import { sha256 } from "@noble/hashes/sha256";
@@ -166,7 +166,7 @@ export async function revealJob(): Promise<string> {
     }
     try {
       const instruction = await program.methods
-        .revealPicks(opened.preds.map((x) => ({ fixture: new BN(x.fixture.toString()), home: x.home, away: x.away })), Array.from(opened.salt))
+        .revealPicks(opened.preds.map((x) => ({ fixture: new BN(x.fixture.toString()), home: x.home, away: x.away })), new BN((opened.banker ?? 0n).toString()), Array.from(opened.salt))
         .accountsPartial({ game: P.game(), gameweek: gwKey, picks: p.publicKey, signer: revealAuthority.publicKey })
         .instruction();
       await send([instruction], [revealAuthority]);
@@ -225,7 +225,7 @@ export async function gradeJob(): Promise<string> {
     try {
       const instruction = await program.methods
         .gradeParlay()
-        .accountsPartial({ parlay: p.publicKey, pot: P.pot(week) })
+        .accountsPartial({ parlay: p.publicKey, pot: P.pot(week), shield: P.shield(p.publicKey) })
         .remainingAccounts(legs.flatMap((l, i) => [
           { pubkey: l.market, isWritable: false, isSigner: false },
           { pubkey: qs[i]!, isWritable: false, isSigner: false },
@@ -240,8 +240,28 @@ export async function gradeJob(): Promise<string> {
   }
 
   // League picks: revealed (or open) picks, not yet scored, whose fixtures are all Final.
+  // A sealed entry nobody could open scores zero a week after its gameweek locked, so the prize can pay.
   let scored = 0;
-  const picks = (await program.account.picks.all()).filter(
+  const allPicks = await program.account.picks.all();
+  const now = nowS();
+  const SEALED_FALLBACK = 7 * 86_400;
+  const locks = new Map<string, number | null>();
+  for (const p of allPicks.filter((x) => !x.account.scored && (x.account.commitment as number[]).some((b) => b !== 0))) {
+    const league = p.account.league as PublicKey;
+    const gwKey = P.gameweek(league, toNum(p.account.gw));
+    if (!locks.has(gwKey.toBase58())) locks.set(gwKey.toBase58(), toNum((await program.account.gameweek.fetchNullable(gwKey))?.locksAt ?? 0) || null);
+    const at = locks.get(gwKey.toBase58());
+    if (!at || now < at + SEALED_FALLBACK) continue;
+    try {
+      const instruction = await program.methods.scorePicks().accountsPartial({ picks: p.publicKey, gameweek: gwKey, member: P.member(league, p.account.user as PublicKey) }).instruction();
+      await send([instruction], [payer]);
+      scored++;
+      log("grade", `league ${short(league)} gw ${p.account.gw} ${short(p.account.user as PublicKey)}: unopened sealed picks scored zero`);
+    } catch (e) {
+      log("grade", `picks ${short(p.publicKey)}: ${shortErr(e)}`);
+    }
+  }
+  const picks = allPicks.filter(
     (p) => !p.account.scored && (p.account.commitment as number[]).every((b) => b === 0) && (p.account.preds as unknown[]).length > 0,
   );
   for (const p of picks) {
@@ -254,7 +274,7 @@ export async function gradeJob(): Promise<string> {
     try {
       const instruction = await program.methods
         .scorePicks()
-        .accountsPartial({ picks: p.publicKey, member: P.member(league, user) })
+        .accountsPartial({ picks: p.publicKey, gameweek: P.gameweek(league, toNum(p.account.gw)), member: P.member(league, user) })
         .remainingAccounts(qKeys.map((pubkey) => ({ pubkey, isWritable: false, isSigner: false })))
         .instruction();
       await send([instruction], [payer]);
@@ -264,5 +284,36 @@ export async function gradeJob(): Promise<string> {
       log("grade", `picks ${short(p.publicKey)}: ${shortErr(e)}`);
     }
   }
-  return `${graded} parlay(s) graded, ${scored} pick set(s) scored`;
+  // Gameweek prizes: once every entry is scored, the top scorer(s) take it.
+  let paid = 0;
+  const weeks = (await program.account.gameweek.all()).filter((w) => !w.account.paid && toNum(w.account.entries) > 0 && toNum(w.account.scored) === toNum(w.account.entries));
+  for (const w of weeks) {
+    const league = w.account.league as PublicKey;
+    const gw = toNum(w.account.gw);
+    const entries = (await program.account.picks.all([memcmp(8, league.toBytes())])).filter((p) => toNum(p.account.gw) === gw);
+    if (entries.length !== toNum(w.account.entries)) continue;
+    const top = Math.max(...entries.map((p) => toNum(p.account.points)));
+    const winners = top > 0 ? entries.filter((p) => toNum(p.account.points) === top) : [];
+    try {
+      const lg = await program.account.league.fetch(league);
+      const mint = P.usdMint();
+      const ensure = winners.map((p) =>
+        createAssociatedTokenAccountIdempotentInstruction(payer.publicKey, ata(p.account.user as PublicKey, mint), p.account.user as PublicKey, mint, TOKEN_PROGRAM_ID, ASSOCIATED_TOKEN_PROGRAM_ID),
+      );
+      const instruction = await program.methods
+        .payGameweek()
+        .accountsPartial({ league, gameweek: w.publicKey, leagueVault: ata(league, mint), tokenProgram: TOKEN_PROGRAM_ID })
+        .remainingAccounts([
+          ...entries.map((p) => ({ pubkey: p.publicKey, isWritable: false, isSigner: false })),
+          ...winners.map((p) => ({ pubkey: ata(p.account.user as PublicKey, mint), isWritable: true, isSigner: false })),
+        ])
+        .instruction();
+      await send([...ensure, instruction], [payer]);
+      paid++;
+      log("grade", `league ${lg.name} gw ${gw}: prize to ${winners.length || "nobody (back to the pot)"}`);
+    } catch (e) {
+      log("grade", `gameweek ${short(w.publicKey)}: ${shortErr(e)}`);
+    }
+  }
+  return `${graded} parlay(s) graded, ${scored} pick set(s) scored, ${paid} gameweek prize(s) paid`;
 }

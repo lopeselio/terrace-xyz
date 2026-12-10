@@ -67,6 +67,7 @@ export const P = {
   member: (league: PublicKey, user: PublicKey) => pda(enc.encode("member"), league.toBytes(), user.toBytes()),
   gameweek: (league: PublicKey, gw: number) => pda(enc.encode("gw"), league.toBytes(), u16(gw)),
   picks: (league: PublicKey, gw: number, user: PublicKey) => pda(enc.encode("picks"), league.toBytes(), u16(gw), user.toBytes()),
+  shield: (parlay: PublicKey) => pda(enc.encode("shield"), parlay.toBytes()),
 };
 
 export const ata = (owner: PublicKey, mint = P.usdMint()) => getAssociatedTokenAddressSync(mint, owner, true);
