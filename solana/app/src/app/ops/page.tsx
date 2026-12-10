@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getStats } from "@/lib/server/stats";
+import { footballQuota } from "@/lib/server/football";
 import { getEvents } from "@/lib/server/chainIndex";
 import { fanName } from "@/lib/names";
 import "@/styles/ops.css";
@@ -114,6 +115,12 @@ export default async function Ops({ searchParams }: { searchParams: Promise<{ ke
           <div className="ops-tiles">
             <Tile label="Program instructions indexed" value={n(ev.length)} sub="terrace + terrace_resolver" />
             <Tile label="Signers" value={n(fans)} sub="fee payers across both programs" />
+            {await (async () => {
+              const q = await footballQuota();
+              if (!q) return <Tile label="API-Football today" value="–" sub="status unavailable" />;
+              if ("spent" in q) return <Tile label="API-Football today" value="Spent" sub="daily limit reached · resets 00:00 UTC" />;
+              return <Tile label="API-Football today" value={`${n(q.used)} / ${n(q.limit)}`} sub={`${pct(q.used, q.limit)} of the ${q.plan || "daily"} quota · shared with Monad and the runners · resets 00:00 UTC`} />;
+            })()}
           </div>
         );
       })()}
