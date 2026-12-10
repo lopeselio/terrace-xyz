@@ -14,14 +14,15 @@ const median = (xs: number[]) => {
 };
 
 export async function GET() {
-  const ids = await fixtureIds();
+  // Opening lines only matter before kick-off, and books post them a day or two out: one call per
+  // match kicking off in the next 36 hours, shared by every server instance for 6 hours.
+  const ids = await fixtureIds({ pastH: 0, aheadH: 36 });
   const out: Record<number, OpeningLine> = {};
-  // Opening lines only matter before kick-off: look up upcoming matches, hourly.
   const upcoming = (await matches(ids)).filter((m) => m.status === "NS").map((m) => m.id);
   await Promise.all(
     upcoming.map(async (id) => {
       try {
-        const [row] = await football<ApiOdds[]>(`/odds?fixture=${id}`, 60 * 60_000);
+        const [row] = await football<ApiOdds[]>(`/odds?fixture=${id}`, 6 * 3600_000);
         if (!row) return;
         const pick = (bet: number, value: string) =>
           median(row.bookmakers.flatMap((b) => b.bets.filter((x) => x.id === bet).flatMap((x) => x.values.filter((v) => v.value === value).map((v) => Number(v.odd)))));
