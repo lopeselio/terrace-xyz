@@ -82,8 +82,12 @@ export function rulesLines(r: Rules, o: { governed: boolean; isPrivate: boolean 
     `Exact score ${pts(r.exactPoints)}, right result ${r.resultPoints ? pts(r.resultPoints) : "nothing"}`,
     "Head-to-head: one league mate each gameweek, a win 3 pts, a draw 1",
     "Featured take: the group votes in one chat take a week to back together",
-    ...(r.jokers ? ["Jokers on: double one gameweek a season"] : []),
-    o.isPrivate ? "Picks sealed until the gameweek ends" : r.sealedPicks ? "Picks sealed until kick-off" : "Picks visible to everyone",
+    "Banker: one pick a gameweek scores double",
+    ...(r.jokers ? ["Joker: double a whole gameweek, once a season"] : []),
+    o.isPrivate || r.sealedPicks
+      ? `Picks sealed until ${o.isPrivate ? "the gameweek ends" : "kick-off"}, all locking at the first match`
+      : "Each pick locks at its own kick-off; Late Switch changes one up to 15 minutes in, once a season",
+    "With an entry fee, each gameweek's top scorer takes a slice of the pot",
     ...(o.governed ? [`Votes stay open ${period(r.votingPeriod)}; more yes than no passes`] : []),
   ];
 }

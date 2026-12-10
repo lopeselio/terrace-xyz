@@ -11,7 +11,7 @@ import * as ix from "./solana/ix";
 import { connection, TERRACE_PROGRAM_ID } from "./solana/config";
 import { decodeAny, terraceProgram } from "./solana/program";
 import { emptyChain, readOne, toFixture, toLeague, type FixtureAcc, type GameweekAcc, type LeagueAcc, type MemberAcc, type PicksAcc } from "./solana/accounts";
-import { fixturePda, fixtureQuestionPda, leaguePda, marketPda, memberPda, picksPda, proposalPda, Q_STATE } from "./solana/pda";
+import { chipsPda, fixturePda, fixtureQuestionPda, leaguePda, marketPda, memberPda, picksPda, proposalPda, Q_STATE } from "./solana/pda";
 import { resolverProgram } from "./solana/program";
 import { BN } from "@coral-xyz/anchor";
 import { contestId as toContestId, uncontest, unproposal, unvid } from "./solana/vid";
@@ -45,12 +45,17 @@ async function byLeague<T>(name: "member" | "gameweek" | "picks", league: Public
     const s = (k: string) => String(r[k]?.toString?.() ?? "");
     const n = (k: string) => Number(r[k]?.toString?.() ?? 0);
     if (name === "member") out.members.push({ address: a.pubkey.toBase58(), league: s("league"), user: s("user"), points: n("points"), exact: n("exact"), results: n("results"), joinedAt: n("joinedAt") });
-    if (name === "gameweek") out.gameweeks.push({ address: a.pubkey.toBase58(), league: s("league"), gw: n("gw"), fixtures: ((r.fixtures as { toString(): string }[]) ?? []).map((x) => Number(x.toString())), locksAt: n("locksAt") });
+    if (name === "gameweek")
+      out.gameweeks.push({
+        address: a.pubkey.toBase58(), league: s("league"), gw: n("gw"), fixtures: ((r.fixtures as { toString(): string }[]) ?? []).map((x) => Number(x.toString())), locksAt: n("locksAt"),
+        prize: BigInt(s("prize") || "0"), entries: n("entries"), scored: n("scored"), paid: !!r.paid,
+      });
     if (name === "picks")
       out.picks.push({
         address: a.pubkey.toBase58(), league: s("league"), gw: n("gw"), user: s("user"),
         preds: ((r.preds as Record<string, { toString(): string }>[]) ?? []).map((p) => ({ fixture: Number(p.fixture.toString()), home: Number(p.home.toString()), away: Number(p.away.toString()) })),
         sealed: ((r.commitment as number[]) ?? []).some((b) => b !== 0), scored: !!r.scored, points: n("points"),
+        banker: n("banker"), joker: !!r.joker, switched: !!r.switched,
       });
   }
   return (name === "member" ? out.members : name === "gameweek" ? out.gameweeks : out.picks) as T[];
@@ -71,6 +76,8 @@ async function finalFixtures(ids: number[]): Promise<Set<number>> {
 export type Contest = {
   id: bigint; creator: string; token: string; leagueId: bigint; prizePool: bigint; entryFee: bigint; lockTime: bigint; sealed_: boolean;
   finalized: boolean; unrevealed: number; fixtureIds: bigint[]; entrants: string[]; picks: PicksAcc[]; allFinal: boolean;
+  /** Gameweek prize (raw tUSD) for the top scorer(s), and whether it has been paid. */
+  prize: bigint; paid: boolean;
 };
 
 export async function readLeague(id: bigint | number) {
@@ -91,7 +98,7 @@ export async function readLeague(id: bigint | number) {
     const entries = picks.filter((p) => p.gw === g.gw);
     const allFinal = g.fixtures.every((f) => finals.has(f));
     return {
-      id: BigInt(toContestId(l.id, g.gw)), creator: l.owner, token: mint, leagueId: BigInt(l.id), prizePool: 0n, entryFee: 0n, lockTime: BigInt(g.locksAt),
+      id: BigInt(toContestId(l.id, g.gw)), creator: l.owner, token: mint, leagueId: BigInt(l.id), prizePool: g.prize, prize: g.prize, paid: g.paid, entryFee: 0n, lockTime: BigInt(g.locksAt),
       sealed_: l.sealed, finalized: allFinal && entries.every((e) => e.scored), unrevealed: entries.filter((e) => e.sealed).length,
       fixtureIds: g.fixtures.map(BigInt), entrants: entries.map((e) => e.user), picks: entries, allFinal,
     };
@@ -108,7 +115,7 @@ export type LeagueData = Awaited<ReturnType<typeof readLeague>>;
 
 export async function leagueRules(leagueId: bigint | number): Promise<Rules> {
   const l = await ix.league(Number(leagueId));
-  return { ...DEFAULT_RULES, sealedPicks: !!l?.sealed };
+  return { ...DEFAULT_RULES, sealedPicks: !!l?.sealed, jokers: true };
 }
 export async function gameweekScoring(_contestId: bigint | number) {
   return { exact: 3, result: 1 };
@@ -116,11 +123,34 @@ export async function gameweekScoring(_contestId: bigint | number) {
 export const setRules = async (_send: Send, _leagueId: bigint, _rules: Rules) => {
   throw new FanError("Scoring is fixed this season: exact score 3, right result 1.");
 };
-export async function jokerOf(_leagueId: bigint, _member: string): Promise<bigint | null> {
-  return null;
+/** Chips a member has played this season in a league: the gameweek of each (0 = still to play). */
+export async function chipsOf(leagueId: bigint | number, member: string): Promise<{ jokerGw: number; switchGw: number }> {
+  const c = await readOne<{ jokerGw: number; switchGw: number }>(chipsPda(leaguePda(Number(leagueId)), new PublicKey(member)));
+  return { jokerGw: c?.value.jokerGw ?? 0, switchGw: c?.value.switchGw ?? 0 };
 }
-export const playJoker = async (_send: Send, _contestId: bigint) => {
-  throw new FanError("Jokers aren't in play this season.");
+/** The gameweek (contest id) the member's joker is on, or null. */
+export async function jokerOf(leagueId: bigint, member: string): Promise<bigint | null> {
+  const { jokerGw } = await chipsOf(leagueId, member);
+  return jokerGw ? BigInt(toContestId(Number(leagueId), jokerGw)) : null;
+}
+/**
+ * Play the Joker on a gameweek (picks must be in, before its first kickoff). If it's on a later
+ * gameweek that hasn't started, it moves here in the same transaction.
+ */
+export async function playJoker(send: Send, contestId: bigint, me: string) {
+  const { leagueId, gw } = uncontest(contestId);
+  const { jokerGw } = await chipsOf(leagueId, me);
+  if (jokerGw === gw) return;
+  if (!(await hasEntered(contestId, me))) throw new FanError("Put your picks in first, then play the joker on them.");
+  return send({
+    label: "setJoker",
+    ixs: async (user) => [...(jokerGw ? [await ix.setJoker(user, leagueId, jokerGw, false)] : []), await ix.setJoker(user, leagueId, gw, true)],
+  });
+}
+/** Take the joker back off a gameweek before its first kickoff. */
+export const unplayJoker = (send: Send, contestId: bigint) => {
+  const { leagueId, gw } = uncontest(contestId);
+  return send({ label: "setJoker", ixs: async (user) => [await ix.setJoker(user, leagueId, gw, false)] });
 };
 
 export const randomCode = () => Array.from(crypto.getRandomValues(new Uint8Array(4)), (b) => "ABCDEFGHJKMNPQRSTUVWXYZ23456789"[b % 31]).join("");
@@ -177,30 +207,32 @@ const OWN = "terrace.sealedPicks";
  * Gameweek picks. Sealed leagues put only a commitment on chain; the picks travel encrypted to the
  * resolver's reveal key (opened after kickoff) and to the fan's own key (read back on any device).
  */
-export async function submitPicks(send: Send, keys: Keys, contestId: bigint | number, sealed: boolean, home: number[], away: number[]) {
+export async function submitPicks(send: Send, keys: Keys, contestId: bigint | number, sealed: boolean, home: number[], away: number[], banker = 0) {
   const { leagueId, gw } = uncontest(contestId);
   const l = await readLeague(leagueId);
   const c = l.contests.find((x) => Number(x.id) === Number(contestId));
   if (!c) throw new FanError("That gameweek isn't set yet.");
   const preds = c.fixtureIds.map((f, i) => ({ fixture: f, home: home[i] ?? 0, away: away[i] ?? 0 }));
-  if (!sealed) return send({ label: "submitPicks", ixs: async (me) => [await ix.submitPicks(me, leagueId, gw, preds.map((p) => ({ ...p, fixture: Number(p.fixture) })))] });
+  const fixtures = c.fixtureIds.map(Number);
+  if (banker && !fixtures.includes(banker)) banker = 0;
+  if (!sealed) return send({ label: "submitPicks", ixs: async (me) => [await ix.submitPicks(me, leagueId, gw, preds.map((p) => ({ ...p, fixture: Number(p.fixture) })), banker, fixtures)] });
   const revealHex = process.env.NEXT_PUBLIC_REVEAL_PUBLIC_KEY;
   if (!revealHex) throw new FanError("Sealed picks aren't open yet. Try again soon.");
   const salt = await saltFor(keys, leagueId, gw);
-  const picks = { preds, salt };
+  const picks = { preds, banker: BigInt(banker), salt };
   const rand = (n: number) => crypto.getRandomValues(new Uint8Array(n));
   const self = await selfBoxKey(keys);
   const ciphertext = envelope(sealPicks(fromHex(revealHex), picks, rand), sealPicks(self.pk, picks, rand));
   try {
     const all = JSON.parse(localStorage.getItem(OWN) || "{}");
-    all[`${leagueId}-${gw}`] = { home, away };
+    all[`${leagueId}-${gw}`] = { home, away, banker };
     localStorage.setItem(OWN, JSON.stringify(all));
   } catch {}
   return send({ label: "submitSealedPicks", ixs: async (me) => [await ix.submitSealedPicks(me, leagueId, gw, picksCommitment(picks), ciphertext)] });
 }
 
 /** Your sealed picks: from this device, or opened from the indexed submission with your own key. */
-export async function ownSealedPicks(keys: Keys, contestId: bigint | number): Promise<{ home: number[]; away: number[] } | null> {
+export async function ownSealedPicks(keys: Keys, contestId: bigint | number): Promise<{ home: number[]; away: number[]; banker?: number } | null> {
   const { leagueId, gw } = uncontest(contestId);
   try {
     const own = JSON.parse(localStorage.getItem(OWN) || "{}")[`${leagueId}-${gw}`];
@@ -214,7 +246,7 @@ export async function ownSealedPicks(keys: Keys, contestId: bigint | number): Pr
     const self = unwrap(fromHex(ciphertext)).self;
     if (!self) return null;
     const opened = openPicks((await selfBoxKey(keys)).sk, self);
-    return opened ? { home: opened.preds.map((p) => p.home), away: opened.preds.map((p) => p.away) } : null;
+    return opened ? { home: opened.preds.map((p) => p.home), away: opened.preds.map((p) => p.away), banker: Number(opened.banker ?? 0n) } : null;
   } catch {
     return null;
   }
@@ -232,30 +264,43 @@ async function kickoffs(fixtureIds: number[]) {
     return f.kickoff;
   });
 }
-const gwPayload = (gw: number, locksAt: number, fixtures: number[]) => {
-  // borsh (u16, i64, Vec<u64>): what set_gameweek checks a passed proposal against.
-  const out = new Uint8Array(2 + 8 + 4 + 8 * fixtures.length);
+const gwPayload = (gw: number, locksAt: number, fixtures: number[], prize: bigint) => {
+  // borsh (u16, i64, Vec<u64>, u64): what set_gameweek checks a passed proposal against.
+  const out = new Uint8Array(2 + 8 + 4 + 8 * fixtures.length + 8);
   const v = new DataView(out.buffer);
   v.setUint16(0, gw, true);
   v.setBigInt64(2, BigInt(locksAt), true);
   v.setUint32(10, fixtures.length, true);
   fixtures.forEach((f, i) => v.setBigUint64(14 + 8 * i, BigInt(f), true));
+  v.setBigUint64(14 + 8 * fixtures.length, prize, true);
   return out;
 };
 const readGwPayload = (hex: string) => {
   const b = fromHex(hex);
   const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
   const n = v.getUint32(10, true);
-  return { gw: v.getUint16(0, true), locksAt: Number(v.getBigInt64(2, true)), fixtures: Array.from({ length: n }, (_, i) => Number(v.getBigUint64(14 + 8 * i, true))) };
+  const prize = b.byteLength >= 14 + 8 * n + 8 ? v.getBigUint64(14 + 8 * n, true) : 0n;
+  return { gw: v.getUint16(0, true), locksAt: Number(v.getBigInt64(2, true)), fixtures: Array.from({ length: n }, (_, i) => Number(v.getBigUint64(14 + 8 * i, true))), prize };
 };
 
-/** The owner sets the next gameweek: up to 10 matches, picks lock at the first kickoff. */
+/**
+ * Each gameweek's prize: half the pot is shared out week by week, the other half waits for the
+ * champion. So this week gets (pot left) / (2 × weeks left in the season).
+ */
+export function weeklyPrize(pot: bigint, seasonEnd: number, now = Math.floor(Date.now() / 1000)): bigint {
+  if (pot <= 0n) return 0n;
+  const weeksLeft = BigInt(Math.max(1, Math.ceil((seasonEnd - now) / WEEK)));
+  return pot / (2n * weeksLeft);
+}
+
+/** The owner sets the next gameweek: up to 10 matches, each locking at its own kickoff, and its prize. */
 export async function addGameweek(send: Send, leagueId: bigint | number, fixtureIds: (bigint | number)[]) {
   const l = await ix.league(Number(leagueId));
   if (!l) throw new FanError("No league here.");
   const fx = fixtureIds.map(Number).slice(0, 10);
   const locksAt = Math.min(...(await kickoffs(fx)));
-  return send({ label: "setGameweek", ixs: async (me) => [await ix.setGameweek(me, Number(leagueId), l.gameweek + 1, locksAt, fx)] });
+  const prize = weeklyPrize(l.pot, l.seasonEnd);
+  return send({ label: "setGameweek", ixs: async (me) => [await ix.setGameweek(me, Number(leagueId), l.gameweek + 1, locksAt, fx, prize)] });
 }
 
 /** Add up a gameweek: score every revealed entry whose matches are final (anyone can). */
@@ -271,6 +316,24 @@ export async function finalizeGameweek(send: Send, contestId: bigint | number) {
     const batch = todo.slice(i, i + 4);
     await send({ label: "scorePicks", ixs: async () => Promise.all(batch.map((p) => ix.scorePicks(leagueId, gw, new PublicKey(p.user), p.preds.map((x) => x.fixture)))) });
   }
+  await payGameweek(send, contestId).catch(() => {}); // the prize follows once everyone's added up
+}
+
+/** Pay a gameweek's prize to its top scorer(s), once every entry is scored (anyone can). */
+export async function payGameweek(send: Send, contestId: bigint | number) {
+  const { leagueId, gw } = uncontest(contestId);
+  const l = await readLeague(leagueId);
+  const c = l.contests.find((x) => Number(x.id) === Number(contestId));
+  if (!c || c.paid || !c.picks.length || c.picks.some((p) => !p.scored)) return;
+  const top = Math.max(...c.picks.map((p) => p.points));
+  const winners = top > 0 ? c.picks.filter((p) => p.points === top).map((p) => new PublicKey(p.user)) : [];
+  return send({
+    label: "payGameweek",
+    ixs: async (me) => [
+      ...(await Promise.all(winners.map((w) => ix.ensureAta(me, w)))).flat(),
+      await ix.payGameweek(leagueId, gw, c.picks.map((p) => new PublicKey(p.user)), winners),
+    ],
+  });
 }
 
 /** Crown the champion after the season (most points, then exact scores, then who joined first). Pays the pot. */
@@ -295,7 +358,8 @@ export async function proposeGameweek(send: Send, leagueId: bigint | number, fix
   const locksAt = Math.min(...(await kickoffs(fx)));
   const endsAt = Math.min(Math.floor(Date.now() / 1000) + VOTE_FOR, locksAt - 600);
   if (endsAt <= Date.now() / 1000) throw new FanError("Too close to kickoff for a vote. Pick later matches.");
-  return send({ label: "propose", ixs: async (me) => [await ix.propose(me, Number(leagueId), l.proposals, 0, gwPayload(l.gameweek + 1, locksAt, fx), endsAt)] });
+  const prize = weeklyPrize(l.pot, l.seasonEnd);
+  return send({ label: "propose", ixs: async (me) => [await ix.propose(me, Number(leagueId), l.proposals, 0, gwPayload(l.gameweek + 1, locksAt, fx, prize), endsAt)] });
 }
 export async function proposeFeature(send: Send, leagueId: bigint | number, marketId: bigint | number | string) {
   const l = await ix.league(Number(leagueId));
@@ -326,7 +390,7 @@ export async function executeProposal(send: Send, proposalId: bigint | number) {
       if (!prop.passed) out.push(await ix.closeProposal(leagueId, n));
       if (prop.kind === 0 && (prop.passed || prop.yes > prop.no)) {
         const g = readGwPayload(prop.payload);
-        out.push(await ix.setGameweek(me, leagueId, g.gw, g.locksAt, g.fixtures, proposalPda(leaguePda(leagueId), n)));
+        out.push(await ix.setGameweek(me, leagueId, g.gw, g.locksAt, g.fixtures, g.prize, proposalPda(leaguePda(leagueId), n)));
       }
       return out;
     },
