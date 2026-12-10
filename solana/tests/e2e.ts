@@ -7,6 +7,7 @@ import { getAssociatedTokenAddressSync, getAccount } from "@solana/spl-token";
 import { createHash, randomBytes } from "node:crypto";
 import terraceIdl from "../target/idl/terrace.json";
 import resolverIdl from "../target/idl/terrace_resolver.json";
+import { encodePicks } from "../sdk/src/sealed";
 
 const conn = new anchor.web3.Connection(process.env.RPC ?? "http://127.0.0.1:8899", "confirmed");
 const admin = Keypair.generate();
@@ -173,6 +174,18 @@ async function main() {
   await terrace.methods.setJoker(1, true).accounts({ picks: picks(bob.publicKey), user: bob.publicKey }).signers([bob]).rpc();
   ok((await terrace.account.picks.fetch(picks(bob.publicKey))).joker, "bob plays his joker before kick-off");
 
+  // A sealed league: the banker is hidden inside the commitment with the picks.
+  const sealedLg = pda(T, Buffer.from("league"), le64(1));
+  await terrace.methods.createLeague("Sealed Sundays", false, Array(32).fill(0), new BN(0), true, new BN(now() + 3600))
+    .accounts({ usdMint: mint, owner: carol.publicKey }).signers([carol]).rpc();
+  await terrace.methods.joinLeague("").accounts({ league: sealedLg, leagueVault: usd(sealedLg), userUsd: usd(carol.publicKey), user: carol.publicKey }).signers([carol]).rpc();
+  await terrace.methods.setGameweek(1, new BN(kickoff), [new BN(FIX), new BN(FIX2)], new BN(0))
+    .accounts({ league: sealedLg, proposal: null, signer: carol.publicKey }).signers([carol]).rpc();
+  const sealedPicks = { preds: [{ fixture: BigInt(FIX), home: 2, away: 1 }, { fixture: BigInt(FIX2), home: 1, away: 1 }], banker: BigInt(FIX2), salt: Uint8Array.from(randomBytes(32)) };
+  await terrace.methods.submitSealedPicks(1, [...sha(Buffer.from(encodePicks(sealedPicks)))], Buffer.from("ct"))
+    .accounts({ league: sealedLg, user: carol.publicKey }).signers([carol]).rpc();
+  const carolSealed = pda(T, Buffer.from("picks"), sealedLg.toBuffer(), le16(1), carol.publicKey.toBuffer());
+
   console.log("kickoff passes; reveal + resolution");
   while ((await conn.getBlockTime(await conn.getSlot()))! < kickoff + 1) await sleep(1000);
   // Match by match: the second match hasn't started, so its pick is still free to change.
@@ -187,6 +200,12 @@ async function main() {
   ok(await fails(terrace.methods.setJoker(1, false).accounts({ picks: picks(bob.publicKey), user: bob.publicKey }).signers([bob]).rpc()), "the joker is locked at the first kick-off");
   await terrace.methods.reveal(0, [...salt]).accounts({ market: takeMkt, position: pda(T, Buffer.from("pos"), takeMkt.toBuffer(), carol.publicKey.toBuffer()), signer: admin.publicKey }).rpc();
   ok((await terrace.account.market.fetch(takeMkt)).pools[0].toNumber() === 10e6, "reveal authority opens the sealed pick after kickoff");
+  const revealSealed = (banker: bigint) =>
+    terrace.methods.revealPicks(sealedPicks.preds.map((x) => ({ fixture: new BN(x.fixture.toString()), home: x.home, away: x.away })), new BN(banker.toString()), [...sealedPicks.salt])
+      .accounts({ gameweek: pda(T, Buffer.from("gw"), sealedLg.toBuffer(), le16(1)), picks: carolSealed, signer: admin.publicKey }).rpc();
+  ok(await fails(revealSealed(BigInt(FIX))), "a sealed banker can't be swapped at reveal");
+  await revealSealed(BigInt(FIX2));
+  ok((await terrace.account.picks.fetch(carolSealed)).banker.toNumber() === FIX2, "sealed picks reveal with their hidden banker");
 
   const treasury = (await resolver.account.resolverConfig.fetch(config)).treasury;
   const vote = (q: PublicKey, r: Keypair, outcome: anchor.BN) =>
