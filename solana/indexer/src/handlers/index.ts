@@ -20,8 +20,8 @@ const idOf = (slot: number, txIndex: number, path: readonly number[]) => `${slot
 const TERRACE_INSTRUCTIONS = [
   "accept_duel", "bet", "bet_sealed", "cancel_duel", "claim", "claim_duel", "claim_parlay", "close_proposal",
   "create_duel", "create_league", "create_market", "crown", "faucet", "grade_parlay", "init_game", "join_league",
-  "place_parlay", "propose", "reveal", "reveal_picks", "score_picks", "set_gameweek", "set_roles", "submit_picks",
-  "submit_sealed_picks", "vote_proposal",
+  "pay_gameweek", "place_parlay", "propose", "reveal", "reveal_picks", "score_picks", "set_gameweek", "set_joker",
+  "set_roles", "shield_parlay", "submit_picks", "submit_sealed_picks", "vote_proposal",
 ] as const;
 
 for (const name of TERRACE_INSTRUCTIONS) {
