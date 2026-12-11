@@ -155,7 +155,7 @@ export type Compiled = {
 };
 
 export async function compileTake(take: string, fixtureId: number): Promise<Compiled> {
-  const [d] = await football<Detail[]>(`/fixtures?id=${fixtureId}`, 15_000);
+  const [d] = await football<Detail[]>(`/fixtures?id=${fixtureId}`, 60_000);
   if (!d) throw new Error("match_data: unknown match");
 
   // Player names: lineups once published, otherwise both squads.

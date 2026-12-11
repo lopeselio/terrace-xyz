@@ -16,7 +16,7 @@ export async function POST(req: Request) {
   const detail = new Map<number, FixtureDetail>();
   await Promise.all(
     fixtures.map(async (id) => {
-      const rows = await football<FixtureDetail[]>(`/fixtures?id=${id}`, 30_000).catch(() => []);
+      const rows = await football<FixtureDetail[]>(`/fixtures?id=${id}`, 60_000).catch(() => []);
       if (rows[0]) detail.set(id, rows[0]);
     }),
   );
