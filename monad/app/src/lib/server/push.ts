@@ -184,7 +184,7 @@ async function inPlay(fans: string[], now: number) {
   const match = new Map<number, MatchInfo>();
   const cache = new Map<number, Promise<FixtureDetail | null>>();
   const detail = (id: number) => {
-    if (!cache.has(id)) cache.set(id, football<FixtureDetail[]>(`/fixtures?id=${id}`, 15_000).then((r) => r[0] ?? null, () => null));
+    if (!cache.has(id)) cache.set(id, football<FixtureDetail[]>(`/fixtures?id=${id}`, 60_000).then((r) => r[0] ?? null, () => null));
     return cache.get(id)!;
   };
   const questions = [...d.Bet.map((b) => b.market.question), ...d.Matchup.map((m) => m.question)];

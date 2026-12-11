@@ -6,7 +6,7 @@ export const revalidate = 15;
 
 export default async function MatchPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const [m] = await matches([Number(id)], 15_000);
+  const [m] = await matches([Number(id)], 60_000);
   if (!m) notFound();
   return <MatchDetail m={m} />;
 }

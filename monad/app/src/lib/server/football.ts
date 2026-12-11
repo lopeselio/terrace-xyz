@@ -1,21 +1,37 @@
 import "server-only";
+import { unstable_cache } from "next/cache";
 
-/** API-Football, server side only (the key never reaches the browser). Short in-memory cache per instance. */
+/*
+ * API-Football, server side only (the key never reaches the browser). The daily quota is shared with
+ * the Solana app, both resolver/CRE runners and the agents, so every call counts:
+ *  - every TTL of a minute or more also goes through Next's data cache, shared by every Vercel
+ *    instance and region, so a cold instance doesn't repeat calls another one just made;
+ *  - live scores come from one shared `live=all` call a minute, never per-instance per-match polling.
+ */
 const BASE = "https://v3.football.api-sports.io";
+const SHARED_MIN_MS = 60_000;
 const cache = new Map<string, { at: number; data: unknown }>();
+
+async function call<T>(path: string): Promise<T> {
+  const res = await fetch(`${BASE}${path}`, { headers: { "x-apisports-key": process.env.API_FOOTBALL_KEY ?? "" }, cache: "no-store" });
+  if (!res.ok) throw new Error(`football API ${res.status}`);
+  const body = (await res.json()) as { response: T; errors: unknown };
+  // Rate limits and outages come back as 200 with `errors` set and an empty response: throw, so neither cache keeps them.
+  const errors = body.errors && (Array.isArray(body.errors) ? body.errors.length : Object.keys(body.errors).length);
+  if (errors) throw new Error(`football API: ${JSON.stringify(body.errors)}`);
+  return body.response;
+}
+
+const shared = <T>(path: string, ttlMs: number) =>
+  unstable_cache(() => call<T>(path), ["football", path], { revalidate: Math.round(ttlMs / 1000), tags: ["football"] })();
 
 export async function football<T>(path: string, ttlMs = 30_000): Promise<T> {
   const hit = cache.get(path);
   if (hit && Date.now() - hit.at < ttlMs) return hit.data as T;
   try {
-    const res = await fetch(`${BASE}${path}`, { headers: { "x-apisports-key": process.env.API_FOOTBALL_KEY ?? "" }, cache: "no-store" });
-    if (!res.ok) throw new Error(`football API ${res.status}`);
-    const body = (await res.json()) as { response: T; errors: unknown };
-    // Rate limits and outages come back as 200 with `errors` set and an empty response: never cache those.
-    const errors = body.errors && (Array.isArray(body.errors) ? body.errors.length : Object.keys(body.errors).length);
-    if (errors) throw new Error(`football API: ${JSON.stringify(body.errors)}`);
-    cache.set(path, { at: Date.now(), data: body.response });
-    return body.response;
+    const data = ttlMs >= SHARED_MIN_MS ? await shared<T>(path, ttlMs) : await call<T>(path);
+    cache.set(path, { at: Date.now(), data });
+    return data;
   } catch (e) {
     if (hit) return hit.data as T; // serve the last good answer rather than an empty screen
     throw e;
@@ -53,42 +69,68 @@ const LEAGUE_NAMES: Record<number, string> = {
 const byId = new Map<number, { at: number; m: MatchInfo }>();
 const FINAL = new Set(["FT", "AET", "PEN", "CANC", "ABD", "AWD", "WO"]);
 
+const NOT_STARTED = new Set(["NS", "TBD", "PST"]);
+/** Live, or kicking off within 5 minutes. Not a match stuck as "not started" hours after its kick-off (postponed, or the feed lags). */
+const isHot = (m: MatchInfo, now: number) => {
+  if (FINAL.has(m.status)) return false;
+  const since = now - m.kickoff * 1000;
+  return NOT_STARTED.has(m.status) ? since > -5 * 60_000 && since < 3 * 3600_000 : since < 6 * 3600_000;
+};
+
 function stale(e: { at: number; m: MatchInfo } | undefined, liveTtlMs: number, now: number) {
   if (!e) return true;
   const age = now - e.at;
   if (FINAL.has(e.m.status)) return false;
-  if (e.m.status === "NS" || e.m.status === "TBD" || e.m.status === "PST") {
-    // Upcoming: every 10 minutes, but every live tick once kick-off is near or past.
-    return e.m.kickoff * 1000 - now < 5 * 60_000 ? age > liveTtlMs : age > 10 * 60_000;
+  if (!isHot(e.m, now)) {
+    if (!NOT_STARTED.has(e.m.status)) return age > 10 * 60_000; // stuck in play for hours: check now and then
+    // Upcoming: hourly while kick-off is over 6 hours away (only a postponement changes anything),
+    // every 10 minutes on the day, and every 10 minutes when it's stuck hours past kick-off.
+    const until = e.m.kickoff * 1000 - now;
+    return age > (until > 6 * 3600_000 ? 60 : 10) * 60_000;
   }
   return age > liveTtlMs;
 }
 
-export async function matches(ids: readonly (number | bigint)[], ttlMs = 30_000): Promise<MatchInfo[]> {
+const info = (f: ApiFixture): MatchInfo => ({
+  id: f.fixture.id,
+  kickoff: Math.floor(Date.parse(f.fixture.date) / 1000),
+  status: f.fixture.status.short,
+  elapsed: f.fixture.status.elapsed,
+  league: LEAGUE_NAMES[f.league.id] ?? f.league.name,
+  leagueId: f.league.id,
+  leagueLogo: f.league.logo,
+  home: { id: f.teams.home.id, name: f.teams.home.name, logo: f.teams.home.logo },
+  away: { id: f.teams.away.id, name: f.teams.away.name, logo: f.teams.away.logo },
+  goals: f.goals,
+});
+
+export async function matches(ids: readonly (number | bigint)[], ttlMs = 60_000): Promise<MatchInfo[]> {
   const now = Date.now();
   const want = ids.map(Number);
   const due = want.filter((id) => stale(byId.get(id), ttlMs, now));
-  for (let i = 0; i < due.length; i += 20) {
-    const batch = due.slice(i, i + 20).join("-");
+  // Live (or about to start) matches: one shared `live=all` call a minute covers every one of them,
+  // however many instances and pages ask. Hot ones it doesn't list (just finished, or not started yet)
+  // and everything else go in sorted id batches through the shared cache.
+  const hot = due.filter((id) => { const m = byId.get(id)?.m; return !!m && isHot(m, now); });
+  let rest = due.filter((id) => !hot.includes(id));
+  if (hot.length) {
     try {
-      const rows = await football<ApiFixture[]>(`/fixtures?ids=${batch}`, 0);
-      for (const f of rows) {
-        byId.set(f.fixture.id, {
-          at: now,
-          m: {
-            id: f.fixture.id,
-            kickoff: Math.floor(Date.parse(f.fixture.date) / 1000),
-            status: f.fixture.status.short,
-            elapsed: f.fixture.status.elapsed,
-            league: LEAGUE_NAMES[f.league.id] ?? f.league.name,
-            leagueId: f.league.id,
-            leagueLogo: f.league.logo,
-            home: { id: f.teams.home.id, name: f.teams.home.name, logo: f.teams.home.logo },
-            away: { id: f.teams.away.id, name: f.teams.away.name, logo: f.teams.away.logo },
-            goals: f.goals,
-          },
-        });
-      }
+      const live = await football<ApiFixture[]>("/fixtures?live=all", ttlMs);
+      const seen = new Set<number>();
+      for (const f of live) if (byId.has(f.fixture.id) || want.includes(f.fixture.id)) byId.set(f.fixture.id, { at: now, m: info(f) }), seen.add(f.fixture.id);
+      rest = [...rest, ...hot.filter((id) => !seen.has(id))];
+    } catch {
+      rest = [...rest, ...hot];
+    }
+  }
+  const sorted = [...new Set(rest)].sort((a, b) => a - b);
+  for (let i = 0; i < sorted.length; i += 20) {
+    const chunk = sorted.slice(i, i + 20);
+    // Hot leftovers settle fast (a final whistle); the rest are upcoming or unseen.
+    const ttl = chunk.some((id) => hot.includes(id)) ? 2 * SHARED_MIN_MS : 30 * SHARED_MIN_MS;
+    try {
+      const rows = await football<ApiFixture[]>(`/fixtures?ids=${chunk.join("-")}`, ttl);
+      for (const f of rows) byId.set(f.fixture.id, { at: now, m: info(f) });
     } catch {} // keep serving what we have
   }
   const out = want.map((id) => byId.get(id)?.m).filter((m): m is MatchInfo => !!m);
