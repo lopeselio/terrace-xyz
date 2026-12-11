@@ -3,7 +3,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getStats } from "@/lib/server/stats";
 import { footballQuota } from "@/lib/server/football";
-import { getEvents } from "@/lib/server/chainIndex";
+import { getChain } from "@/lib/server/chainIndex";
+import { getTxCount } from "@/lib/server/txcount";
+import { TxCounter } from "@/components/TxCounter";
 import { fanName } from "@/lib/names";
 import "@/styles/ops.css";
 
@@ -85,7 +87,8 @@ export default async function Ops({ searchParams }: { searchParams: Promise<{ ke
   if (!process.env.OPS_KEY || key !== process.env.OPS_KEY) notFound();
   const days = RANGES.includes(Number(d)) ? Number(d) : 14;
   let s;
-  const events = getEvents().catch(() => []); // decoded terrace + resolver instructions
+  const txs = getTxCount().catch(() => null); // from the decoded terrace + resolver instruction log
+  const chain = getChain();
   try {
     s = await getStats(days);
   } catch (e) {
@@ -108,21 +111,13 @@ export default async function Ops({ searchParams }: { searchParams: Promise<{ ke
       </header>
 
       <h2>On-chain</h2>
-      {(async () => {
-        const ev = await events;
-        const fans = new Set(ev.map((e) => e.actor)).size;
-        return (
-          <div className="ops-tiles">
-            <Tile label="Program instructions indexed" value={n(ev.length)} sub="terrace + terrace_resolver" />
-            <Tile label="Signers" value={n(fans)} sub="fee payers across both programs" />
-            {await (async () => {
-              const q = await footballQuota();
-              if (!q) return <Tile label="API-Football today" value="–" sub="status unavailable" />;
-              if ("spent" in q) return <Tile label="API-Football today" value="Spent" sub="daily limit reached · resets 00:00 UTC" />;
-              return <Tile label="API-Football today" value={`${n(q.used)} / ${n(q.limit)}`} sub={`${pct(q.used, q.limit)} of the ${q.plan || "daily"} quota · shared with Monad and the runners · resets 00:00 UTC`} />;
-            })()}
-          </div>
-        );
+      <TxCounter opsKey={key!} initial={await txs} />
+      {await (async () => {
+        const q = await footballQuota();
+        const tile = !q ? <Tile label="API-Football today" value="–" sub="status unavailable" />
+          : "spent" in q ? <Tile label="API-Football today" value="Spent" sub="daily limit reached · resets 00:00 UTC" />
+          : <Tile label="API-Football today" value={`${n(q.used)} / ${n(q.limit)}`} sub={`${pct(q.used, q.limit)} of the ${q.plan || "daily"} quota · shared with Monad and the runners · resets 00:00 UTC`} />;
+        return <section className="ops-tiles" style={{ marginTop: 12 }}>{tile}</section>;
       })()}
 
       <h2>Sign-ups</h2>
@@ -194,6 +189,29 @@ export default async function Ops({ searchParams }: { searchParams: Promise<{ ke
         <Tile label="Leagues" value={n(social.leagues)} sub={`${n(social.privateLeagues)} private · ${n(social.leagueMembers)} members`} />
         <Tile label="Fans brought in" value={n(social.invites)} sub="joined through a 1v1 or league invite" />
       </section>
+
+      <h2>Game day</h2>
+      {await (async () => {
+        const c = await chain;
+        const nowS = Math.floor(Date.now() / 1000);
+        const paid = c.gameweeks.filter((g) => g.paid);
+        const prizes = paid.reduce((t, g) => t + Number(g.prize) / 1e6, 0);
+        const jokers = c.chips.filter((x) => x.jokerGw > 0).length;
+        const switches = c.chips.filter((x) => x.switchGw > 0).length;
+        const shielded = c.parlays.filter((x) => c.shields.includes(x.address));
+        const shieldWon = shielded.filter((x) => x.status === 1 || x.status === 4).length;
+        return (
+          <section className="ops-tiles">
+            <Tile label="Gameweeks" value={n(c.gameweeks.length)} sub={`${n(c.gameweeks.filter((g) => g.locksAt > nowS).length)} still open · ${n(paid.length)} paid out`} />
+            <Tile label="Weekly prizes paid" value={usd(prizes)} sub={`reserved now: ${usd(c.gameweeks.filter((g) => !g.paid).reduce((t, g) => t + Number(g.prize) / 1e6, 0))}`} />
+            <Tile label="Pick sets" value={n(c.picks.length)} sub={`${n(c.picks.filter((x) => x.sealed).length)} sealed · ${n(c.picks.filter((x) => x.scored).length)} scored`} />
+            <Tile label="Bankers" value={n(c.picks.filter((x) => x.banker > 0).length)} sub={`${pct(c.picks.filter((x) => x.banker > 0).length, c.picks.length)} of pick sets`} />
+            <Tile label="Jokers played" value={n(jokers)} sub="once a season per league" />
+            <Tile label="Late Switches" value={n(switches)} sub="once a season per league" />
+            <Tile label="Shields used" value={n(shielded.length)} sub={`${n(shieldWon)} of those parlays won`} />
+          </section>
+        );
+      })()}
 
       <div className="ops-split">
         <section className="ops-card">
