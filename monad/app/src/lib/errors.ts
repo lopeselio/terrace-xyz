@@ -110,8 +110,8 @@ export const STOPPAGES: Record<StoppageCode, Omit<Stoppage, "code">> = {
   },
   scores_resting: {
     icon: "clock",
-    title: "Scoreboard's resting",
-    body: "Our match feed has used up its plays for today, so live scores and new matches are paused until midnight UTC. Everything you've placed is safe: bets, picks and leagues carry on, and results settle as soon as the feed is back.",
+    title: "Scoreboard's been subbed off",
+    body: "Our scoreboard has run its legs off today and is in the dressing room until midnight UTC, so live scores and new fixtures are on hold. Your bets, picks and leagues stay on the pitch, and every result gets settled the moment it's back out.",
   },
   data_lag: {
     icon: "clock",
