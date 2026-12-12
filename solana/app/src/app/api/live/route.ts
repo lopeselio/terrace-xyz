@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { asItStands, parseRule, type FixtureDetail } from "@shared/rules";
-import { football } from "@/lib/server/football";
+import { football, scoresResting } from "@/lib/server/football";
 
 /*
  * Game day: how a fan's custom takes read right now. The browser sends the takes it holds on matches
@@ -26,5 +26,5 @@ export async function POST(req: Request) {
     const rule = typeof t.spec === "string" ? parseRule(t.spec) : null;
     out[t.id] = f && rule ? asItStands(rule, f) : null;
   }
-  return NextResponse.json(out, { headers: { "Cache-Control": "no-store" } });
+  return NextResponse.json(out, { headers: { "Cache-Control": "no-store", ...(scoresResting() ? { "x-terrace-scores": "resting" } : {}) } });
 }

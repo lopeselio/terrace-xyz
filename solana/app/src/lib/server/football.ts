@@ -12,13 +12,38 @@ const BASE = "https://v3.football.api-sports.io";
 const SHARED_MIN_MS = 60_000;
 const cache = new Map<string, { at: number; data: unknown }>();
 
+/*
+ * When the daily quota is spent, API-Football answers every call with a "request limit" error until
+ * 00:00 UTC. Remember that so the routes can tell fans (see `scoresResting`), and only knock once
+ * every 10 minutes meanwhile instead of on every request.
+ */
+let restingUntil = 0;
+let nextKnock = 0;
+const nextMidnightUtc = () => {
+  const d = new Date();
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1);
+};
+/** True while API-Football's daily quota is spent: live scores and new matches wait for 00:00 UTC. */
+export const scoresResting = () => Date.now() < restingUntil;
+export const QUOTA_SPENT = "quota_spent";
+
 async function call<T>(path: string): Promise<T> {
+  if (scoresResting() && Date.now() < nextKnock) throw new Error(`football API: ${QUOTA_SPENT}`);
   const res = await fetch(`${BASE}${path}`, { headers: { "x-apisports-key": process.env.API_FOOTBALL_KEY ?? "" }, cache: "no-store" });
   if (!res.ok) throw new Error(`football API ${res.status}`);
   const body = (await res.json()) as { response: T; errors: unknown };
   // Rate limits and outages come back as 200 with `errors` set and an empty response: throw, so neither cache keeps them.
   const errors = body.errors && (Array.isArray(body.errors) ? body.errors.length : Object.keys(body.errors).length);
-  if (errors) throw new Error(`football API: ${JSON.stringify(body.errors)}`);
+  if (errors) {
+    const text = JSON.stringify(body.errors);
+    if (/request limit/i.test(text)) {
+      restingUntil = nextMidnightUtc();
+      nextKnock = Date.now() + 10 * 60_000;
+      throw new Error(`football API: ${QUOTA_SPENT}`);
+    }
+    throw new Error(`football API: ${text}`);
+  }
+  restingUntil = 0;
   return body.response;
 }
 
