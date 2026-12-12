@@ -10,6 +10,6 @@ export async function POST(req: Request) {
   } catch (e) {
     const message = (e as Error).message;
     console.warn(`compile-take: ${message}`);
-    return NextResponse.json({ error: /match_data|football API/.test(message) ? "match_data" : "server" }, { status: 502 });
+    return NextResponse.json({ error: /quota_spent/.test(message) ? "scores_resting" : /match_data|football API/.test(message) ? "match_data" : "server" }, { status: 502 });
   }
 }

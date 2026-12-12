@@ -74,7 +74,7 @@ export function showError(e: unknown, retry?: () => void): string {
  * Stoppages: when Terrace AI or the match data can't be reached, a popup says what happened and
  * what the fan can still do, in football terms. Raise one from anywhere with `callStoppage`.
  */
-export type StoppageCode = "ai_busy" | "ai_offline" | "match_data" | "offline" | "network" | "bad_input" | "server" | "kit_bag" | "data_lag" | "offline_soft";
+export type StoppageCode = "ai_busy" | "ai_offline" | "match_data" | "offline" | "network" | "bad_input" | "server" | "kit_bag" | "data_lag" | "offline_soft" | "scores_resting";
 export type Stoppage = { code: StoppageCode; title: string; body: string; icon: "whistle" | "hourglass" | "pitch" | "bolt" | "info" | "dollar" | "clock"; soft?: boolean };
 
 export const STOPPAGES: Record<StoppageCode, Omit<Stoppage, "code">> = {
@@ -108,6 +108,11 @@ export const STOPPAGES: Record<StoppageCode, Omit<Stoppage, "code">> = {
     title: "Kit man's restocking",
     body: "We couldn't top up your test dollars just now. Give it a minute and try again.",
   },
+  scores_resting: {
+    icon: "clock",
+    title: "Scoreboard's resting",
+    body: "Our match feed has used up its plays for today, so live scores and new matches are paused until midnight UTC. Everything you've placed is safe: bets, picks and leagues carry on, and results settle as soon as the feed is back.",
+  },
   data_lag: {
     icon: "clock",
     soft: true,
@@ -133,6 +138,20 @@ export const STOPPAGES: Record<StoppageCode, Omit<Stoppage, "code">> = {
 };
 
 export type StoppageAction = { label: string; run?: () => void };
+
+/**
+ * Check a match-data response (/api/matches, /api/live) for the server's "scores resting" flag and,
+ * once per day per browser, tell the fan why scores have stopped moving.
+ */
+export function noteScores(res: Response) {
+  if (typeof window === "undefined" || res.headers.get("x-terrace-scores") !== "resting") return;
+  const day = new Date().toISOString().slice(0, 10);
+  try {
+    if (localStorage.getItem("terrace-scores-resting") === day) return;
+    localStorage.setItem("terrace-scores-resting", day);
+  } catch {}
+  callStoppage("scores_resting", { primary: { label: "Got it" } });
+}
 
 export function callStoppage(code: StoppageCode, actions?: { primary?: StoppageAction; secondary?: StoppageAction }) {
   window.dispatchEvent(new CustomEvent("terrace-stoppage", { detail: { code, ...actions } }));
