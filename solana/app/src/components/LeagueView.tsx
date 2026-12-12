@@ -21,7 +21,7 @@ import {
   rememberedCode, readLeague, featuredIdOf, proposeFeature, proposeGameweek, setRules, submitPicks, table, vote, type MarketWin, type Rules,
 } from "@/lib/leagues";
 import "@/styles/leagues.css";
-import { showError } from "@/lib/errors";
+import { noteScores, showError } from "@/lib/errors";
 
 type Match = { id: number; kickoff: number; status: string; home: { name: string; logo: string }; away: { name: string; logo: string }; goals: { home: number | null; away: number | null } };
 type League = Awaited<ReturnType<typeof readLeague>>;
@@ -111,7 +111,7 @@ export function LeagueView({ leagueId, code: codeFromLink, fresh }: { leagueId: 
     } catch {
       setNotFound(true);
     }
-    fetch("/api/matches").then((r) => r.json()).then(setMatches).catch(() => {});
+    fetch("/api/matches").then((r) => (noteScores(r), r.json())).then(setMatches).catch(() => {});
   }, [id, leagueId, address]);
 
   useEffect(() => {

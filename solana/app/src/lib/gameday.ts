@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { query } from "./indexer";
-import { callStoppage } from "./errors";
+import { callStoppage, noteScores } from "./errors";
 import { FINISHED, LIVE } from "@/components/MatchRow";
 import { GD_QUERY, MATES_QUERY, Q_BARE, RECENT, buildGroups, type Acca, type MatchGroup, type Q, type RawBet, type RawDuel, type RawLeg } from "./positions";
 import type { MatchLite } from "./useMatches";
@@ -15,7 +15,7 @@ export function useLiveMatches() {
     let alive = true;
     const load = () =>
       fetch("/api/matches")
-        .then((r) => r.json())
+        .then((r) => (noteScores(r), r.json()))
         .then((list: MatchLite[]) => alive && setById(new Map(list.map((m) => [m.id, m]))))
         .catch(() => {
           if (alive) setById((m) => m ?? new Map());
@@ -74,7 +74,7 @@ export function useGameDay(address: string | null) {
     let alive = true;
     const read = () =>
       fetch("/api/live", { method: "POST", body: JSON.stringify({ takes }) })
-        .then((r) => r.json())
+        .then((r) => (noteScores(r), r.json()))
         .then((d: Record<string, "YES" | "NO" | null>) => alive && setCustom((c) => ({ ...c, ...d })))
         .catch(() => {});
     read();
