@@ -9,10 +9,10 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 echo "Building in isolated dir: $BUILDDIR"
 
 cp -r "$SCRIPT_DIR/." "$BUILDDIR/"
-rm -rf "$BUILDDIR/node_modules" "$BUILDDIR/.next" "$BUILDDIR/.vercel/output" "$BUILDDIR/package-lock.json"
+rm -rf "$BUILDDIR/node_modules" "$BUILDDIR/.next" "$BUILDDIR/.vercel/output"
 
 cd "$BUILDDIR"
-npm install
+npm ci
 npx -y vercel@63.1.2 pull --yes --environment production
 npx -y vercel@63.1.2 build --prod
 # Uploads sometimes stall ("fetch failed"); retry a few times.
