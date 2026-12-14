@@ -1,4 +1,4 @@
-import { Faq, Fair, Fans, FinalCta, Footer, Hero, Judges, Nav, Problem, Story } from "./components/Site";
+import { Faq, Fair, Fans, FinalCta, Footer, Hero, Judges, Nav, Problem, Story, Versions } from "./components/Site";
 
 export default function Home() {
   return (
@@ -9,6 +9,7 @@ export default function Home() {
       <Story />
       <Fair />
       <Fans />
+      <Versions />
       <Judges />
       <Faq />
       <FinalCta />
