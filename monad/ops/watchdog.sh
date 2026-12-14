@@ -21,6 +21,8 @@ count() { journalctl -u "terrace-$1" -o cat --since "$2" 2>/dev/null | grep -cE 
 last() { journalctl -u "terrace-$1" -o cat --since "$2" 2>/dev/null | grep -E "$3" | tail -1 | tidy; }
 
 for s in matchday pundit house; do
+  # A runner that's been disabled is paused on purpose (systemctl disable --now): don't alert on it.
+  [ "$(systemctl is-enabled "terrace-$s" 2>/dev/null)" = disabled ] && continue
   if ! systemctl is-active -q "terrace-$s"; then
     add "down-$s" "$s is not running ($(systemctl is-active "terrace-$s"))."
   fi
@@ -32,6 +34,7 @@ done
 
 # Solana: matchday, Chainlink CRE runner, The Gaffer, Terrace House.
 for s in sol-matchday sol-cre sol-gaffer sol-house; do
+  [ "$(systemctl is-enabled "terrace-$s" 2>/dev/null)" = disabled ] && continue
   if ! systemctl is-active -q "terrace-$s"; then
     add "down-$s" "Solana $s is not running ($(systemctl is-active "terrace-$s"))."
   fi
