@@ -16,6 +16,11 @@ rsync -az -e "$SSH" target/types target/idl $VM:$D/target/
 rsync -az -e "$SSH" .keys/reporter-1.json .keys/reporter-2.json .keys/reporter-3.json \
   .keys/gaffer.json .keys/house.json .keys/onboarding.json .keys/pmamm.json $VM:$D/.keys/
 
+# Envio's Development plan shuts a deployment down after 7 days with no requests. The app only queries the
+# indexer when a pm-AMM match page is open, so a daily query keeps it alive. Update this after an Envio redeploy.
+INDEXER_URL=${SOLANA_INDEXER_URL:-https://indexer.dev.hyperindex.xyz/a5410ef/v1/graphql}
+printf 'INDEXER_URL=%s\n' "$INDEXER_URL" | $SSH $VM "cat > $D/.indexer.env"
+
 # Push alerts: a timer pokes the app's /api/push/run with its cron key (from app/.env.local, never printed).
 grep -E '^PUSH_CRON_KEY=' app/.env.local | tr -d '"' | $SSH $VM "umask 077; cat > $D/.push.env"
 
@@ -64,7 +69,27 @@ OnUnitActiveSec=60
 [Install]
 WantedBy=timers.target
 UNIT
+sudo tee /etc/systemd/system/terrace-sol-indexer-ping.service >/dev/null <<UNIT
+[Unit]
+Description=Keep the Solana Envio indexer from idling out
+[Service]
+Type=oneshot
+User=terrace
+EnvironmentFile=$D/.indexer.env
+ExecStart=/usr/bin/curl -fsS --max-time 30 -H "content-type: application/json" -d '{"query":"{ _meta { progressBlock isReady } }"}' \${INDEXER_URL}
+UNIT
+sudo tee /etc/systemd/system/terrace-sol-indexer-ping.timer >/dev/null <<UNIT
+[Unit]
+Description=Query the Solana Envio indexer every 12 hours
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=12h
+Persistent=true
+[Install]
+WantedBy=timers.target
+UNIT
 sudo systemctl daemon-reload
+sudo systemctl enable --now terrace-sol-indexer-ping.timer
 sudo systemctl enable --now terrace-sol-push.timer
 sudo systemctl enable --now terrace-sol-matchday terrace-sol-cre terrace-sol-gaffer terrace-sol-house
 sudo systemctl restart terrace-sol-matchday terrace-sol-cre terrace-sol-gaffer terrace-sol-house
