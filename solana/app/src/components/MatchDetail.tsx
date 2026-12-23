@@ -1,6 +1,7 @@
 "use client";
 import { ExternalMarkets } from "./ExternalMarkets";
 import { PmAmmCard } from "./PmAmmCard";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Header, shareLink } from "./Header";
 import { MatchMarkets } from "./MatchMarkets";
@@ -75,6 +76,11 @@ export function MatchDetail({ m }: { m: DetailMatch }) {
           <div className="match-lg" style={{ textAlign: "center", marginTop: 12 }}>
             {m.league} · {copied ? "Link copied" : "Settled by Terrace Resolver"}
           </div>
+          {!done && (
+            <div style={{ textAlign: "center", marginTop: 12 }}>
+              <Link href={`/w/${m.id}`} className="chip">Host a watch-along</Link>
+            </div>
+          )}
         </div>
       </div>
 
