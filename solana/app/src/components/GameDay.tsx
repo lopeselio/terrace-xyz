@@ -293,7 +293,7 @@ function Mates({ matches }: { matches: Map<number, MatchLite> }) {
  * Live on this game: open flash calls first, else a fresh one (a goal or a card in the next stretch),
  * opened as a flash market by whoever backs it first.
  */
-function InPlay({ m, open, owner, send, onPick }: { m: MatchLite; open: OpenMarket[]; owner: Address | null; send: ReturnType<typeof useAccount>["send"]; onPick: (p: BetPick) => void }) {
+export function InPlay({ m, open, owner, send, onPick }: { m: MatchLite; open: OpenMarket[]; owner: Address | null; send: ReturnType<typeof useAccount>["send"]; onPick: (p: BetPick) => void }) {
   const eyebrow = `${m.home.name} v ${m.away.name} · In play`;
   const rows: { key: string; text: string; odds: (side: 1 | 2) => string; pick: (side: 1 | 2) => BetPick }[] = open.length
     ? open.slice(0, 2).map((x) => ({ key: x.id, text: marketTitle(x, m), odds: (side) => marketOdds(x, side), pick: (side) => marketPick(x, m, side, send, owner) }))
