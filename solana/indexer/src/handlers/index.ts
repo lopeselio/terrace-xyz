@@ -3,7 +3,7 @@
  *
  *   Terrace   every game instruction -> TerraceAction, plus running totals per Fan
  *   Resolver  question lifecycle (create, reporter vote, Chainlink CRE report, dispute, finalize)
- *   PmAmm     market creation, every swap with its exact USDC / share legs, resolution
+ *   PmAmm     Terrace's own markets: creation and resolution
  */
 import { indexer } from "envio";
 
@@ -84,10 +84,9 @@ for (const name of ["create_question", "vote", "on_report", "dispute", "finalize
 //
 // pm-AMM is shared: other apps open thousands of markets on it (SOL/BTC prices, traffic counts...), over
 // 95% of its traffic. Only Terrace's markets are indexed, filtered at the source so the rest never counts
-// as processed events: Terrace's key creates and resolves them, and every swap on one pays a fee into
-// that key's USDC account.
+// as processed events: Terrace's key creates and resolves them. Swaps aren't indexed: nothing among a
+// swap's first ten accounts (all Envio can filter on) is Terrace's own, and the price card does without.
 const PM_AUTHORITY = "D7Xa8uAYd8NyqRWhrqTu1mUvNYqqB94V8EsuASq3iGp4";
-const PM_CREATOR_USDC = "7ymW2GH8EUo5mMrh5Si7Tohaj8UwXw3xWivHaA7QBgTD";
 
 indexer.onInstruction(
   {
@@ -115,47 +114,6 @@ indexer.onInstruction(
     });
   },
 );
-
-const SWAP = {
-  instruction: ["args", "accounts", "path"],
-  transaction: ["signature", "transactionIndex", "success"],
-  accountActivity: ["token.mint", "token.preAmount", "token.postAmount"],
-  block: ["time"],
-} as const;
-
-indexer.onInstruction({ program: "PmAmm", instruction: "swap", fields: SWAP, where: { accounts: { creatorUsdc: PM_CREATOR_USDC } } }, async ({ instruction, context }) => {
-  const tx = instruction.transaction;
-  if (!tx.success) return;
-  const { direction } = instruction.args;
-  const a = instruction.accounts;
-  // Balance moves over the whole transaction; a fan's swap is the only thing touching these accounts in it.
-  const delta = (acc: { activity?: unknown } | undefined) => {
-    const t = (acc?.activity as { token?: { preAmount?: bigint; postAmount?: bigint } } | undefined)?.token;
-    return t ? (t.postAmount ?? 0n) - (t.preAmount ?? 0n) : 0n;
-  };
-  const abs = (x: bigint) => (x < 0n ? -x : x);
-  const usdc = abs(delta(a.userCollateral));
-  const yes = delta(a.userYes);
-  const no = delta(a.userNo);
-  const side = direction === "usdcToYes" || direction === "yesToUsdc" || direction === "noToYes" ? "yes" : "no";
-  const buy = direction.startsWith("usdc");
-  const shares = abs(side === "yes" ? yes : no);
-  context.PmTrade.set({
-    id: idOf(instruction.block.slot, tx.transactionIndex, instruction.path),
-    market: a.market.address,
-    trader: a.signer.address,
-    direction,
-    side,
-    buy,
-    usdc,
-    shares,
-    signature: tx.signature,
-    slot: BigInt(instruction.block.slot),
-    time: instruction.block.time,
-  });
-  const m = await context.PmMarket.get(a.market.address);
-  if (m) context.PmMarket.set({ ...m, trades: m.trades + 1, volume: m.volume + usdc });
-});
 
 indexer.onInstruction(
   {
