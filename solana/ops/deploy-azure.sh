@@ -18,7 +18,7 @@ rsync -az -e "$SSH" .keys/reporter-1.json .keys/reporter-2.json .keys/reporter-3
 
 # Envio's Development plan shuts a deployment down after 7 days with no requests. The app only queries the
 # indexer when a pm-AMM match page is open, so a daily query keeps it alive. Update this after an Envio redeploy.
-INDEXER_URL=${SOLANA_INDEXER_URL:-https://indexer.dev.hyperindex.xyz/a5410ef/v1/graphql}
+INDEXER_URL=${SOLANA_INDEXER_URL:-https://indexer.dev.hyperindex.xyz/665d50f/v1/graphql}
 printf 'INDEXER_URL=%s\n' "$INDEXER_URL" | $SSH $VM "cat > $D/.indexer.env"
 
 # Push alerts: a timer pokes the app's /api/push/run with its cron key (from app/.env.local, never printed).
