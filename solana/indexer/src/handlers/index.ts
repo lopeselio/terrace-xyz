@@ -81,9 +81,21 @@ for (const name of ["create_question", "vote", "on_report", "dispute", "finalize
 }
 
 // ---------------------------------------------------------------- PREDICT pm-AMM
+//
+// pm-AMM is shared: other apps open thousands of markets on it (SOL/BTC prices, traffic counts...), over
+// 95% of its traffic. Only Terrace's markets are indexed, filtered at the source so the rest never counts
+// as processed events: Terrace's key creates and resolves them, and every swap on one pays a fee into
+// that key's USDC account.
+const PM_AUTHORITY = "D7Xa8uAYd8NyqRWhrqTu1mUvNYqqB94V8EsuASq3iGp4";
+const PM_CREATOR_USDC = "7ymW2GH8EUo5mMrh5Si7Tohaj8UwXw3xWivHaA7QBgTD";
 
 indexer.onInstruction(
-  { program: "PmAmm", instruction: "initializeMarket", fields: { instruction: ["args", "accounts"], transaction: ["success"], block: ["time"] } },
+  {
+    program: "PmAmm",
+    instruction: "initializeMarket",
+    fields: { instruction: ["args", "accounts"], transaction: ["success"], block: ["time"] },
+    where: { accounts: { authority: PM_AUTHORITY } },
+  },
   async ({ instruction, context }) => {
     if (!instruction.transaction.success) return;
     const { name, endTs, initialPriceBps } = instruction.args;
@@ -111,7 +123,7 @@ const SWAP = {
   block: ["time"],
 } as const;
 
-indexer.onInstruction({ program: "PmAmm", instruction: "swap", fields: SWAP }, async ({ instruction, context }) => {
+indexer.onInstruction({ program: "PmAmm", instruction: "swap", fields: SWAP, where: { accounts: { creatorUsdc: PM_CREATOR_USDC } } }, async ({ instruction, context }) => {
   const tx = instruction.transaction;
   if (!tx.success) return;
   const { direction } = instruction.args;
@@ -146,7 +158,12 @@ indexer.onInstruction({ program: "PmAmm", instruction: "swap", fields: SWAP }, a
 });
 
 indexer.onInstruction(
-  { program: "PmAmm", instruction: "resolveMarket", fields: { instruction: ["args", "accounts"], transaction: ["success"] } },
+  {
+    program: "PmAmm",
+    instruction: "resolveMarket",
+    fields: { instruction: ["args", "accounts"], transaction: ["success"] },
+    where: { accounts: { signer: PM_AUTHORITY } },
+  },
   async ({ instruction, context }) => {
     if (!instruction.transaction.success) return;
     const m = await context.PmMarket.get(instruction.accounts.market.address);
